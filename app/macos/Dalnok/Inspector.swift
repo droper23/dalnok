@@ -278,15 +278,27 @@ final class InspectorPanel: SidePanelView {
             // Then the stereo pairs (1+2, 3+4, …): index names.count + k is the pair starting at input 2k + 1.
             let mono = names.count
             let pairs = stride(from: 0, to: mono - 1, by: 2).map { "Inputs \($0 + 1)+\($0 + 2) (stereo)" }
-            if input.itemTitles != names + pairs { input.removeAllItems(); input.addItems(withTitles: names + pairs) }
-            input.selectItem(at: t.inputStereo && t.inputChannel % 2 == 0 ? mono + Int(t.inputChannel) / 2 : Int(t.inputChannel))
+            // Items go in one at a time: NSPopUpButton.addItems(withTitles:) silently drops a title that
+            // repeats an earlier one, and two inputs can share a name.
+            let inputTitles = names + pairs
+            if input.itemTitles != inputTitles {
+                input.removeAllItems()
+                for title in inputTitles { input.menu?.addItem(NSMenuItem(title: title, action: nil, keyEquivalent: "")) }
+            }
+            let idx = t.inputStereo && t.inputChannel % 2 == 0 ? mono + Int(t.inputChannel) / 2 : Int(t.inputChannel)
+            input.selectItem(at: idx)
             monitor.selectItem(at: t.inputMonitor ? 1 : 0)
         }
         let buses = session.buses.filter { $0.id != t.id }
         let titles = ["Master"] + buses.map(\.name)
-        if output.itemTitles != titles { output.removeAllItems(); output.addItems(withTitles: titles) }
-        output.item(at: 0)?.tag = 0
-        for (i, b) in buses.enumerated() { output.item(at: i + 1)?.tag = Int(b.id) }
+        // One item per bus, even when two buses share a name (addItems would drop the second and leave the
+        // tag loop below one item short, which crashed the Inspector when such a project opened).
+        if output.itemTitles != titles {
+            output.removeAllItems()
+            for title in titles { output.menu?.addItem(NSMenuItem(title: title, action: nil, keyEquivalent: "")) }
+        }
+        if output.numberOfItems > 0 { output.item(at: 0)?.tag = 0 }
+        for (i, b) in buses.enumerated() where i + 1 < output.numberOfItems { output.item(at: i + 1)?.tag = Int(b.id) }
         output.selectItem(withTag: Int(t.output))
         arm.isHidden = t.isBus
         phase.isOn = t.phaseInvert

@@ -5,7 +5,21 @@ milestone: 0.4.0 released 2026-11-23 (four themes in six looks with their own fi
 ---
 # Current State
 
-## Latest (2026-11-25): parity backlog and guitar plug-ins, merged to main
+## Latest (2026-11-30): opening a project with same-named buses crashed
+- **Cause:** a project that holds two buses with one name (the reviewed project had two named "Stack") crashed as
+  soon as it opened. `InspectorPanel.reload` filled its Output pop-up with `NSPopUpButton.addItems(withTitles:)`, which
+  silently drops a title that repeats an earlier one; the tag loop then called `item(at: i + 1)` past the end, AppKit
+  raised `NSInternalInconsistencyException` (NSMenu.m:2124) and the app died in the next layout pass. The Mixer and the
+  device panel already added each item with `NSMenuItem` for this reason; the Inspector did not.
+- **Fixed:** the Inspector adds one item per bus (and one per input) with `NSMenuItem`, and the tag loop is bounded by
+  `numberOfItems`. Compressed crash logs at 20:47, 20:57, 21:03 and 21:14 were this exception.
+- **Verified:** the recovered project that crashed every launch (SIGSEGV, exit 139, no snapshot) now renders in full:
+  `Dalnok <project> --snapshot`, exit 0. Self-test matrix, Graphite Dark 48 kHz: PASS, 1284 checks, 12 machine SKIPs,
+  including the new "Inspector output menu keeps both identically named stacks" check.
+- **Note:** the reported path `/thingy.dalnok` does not exist on this machine; a missing file is reported as an error
+  rather than opening. The crash reproduces with any project whose buses share a name.
+
+## Earlier (2026-11-25): parity backlog and guitar plug-ins, merged to main
 Built in a separate worktree (`.claude/worktrees/parity`) off 1edb58c while Guitar work went on in the main tree;
 both branches merged into main on 2026-11-25. Producer agents ranked what Logic/Ableton users miss most; items 1–10 are now done.
 - **New:** Poly bend/sustain; CC recording; Sampler and Drums (`fx/sampler.*`, pad grid); step input; Capture MIDI;

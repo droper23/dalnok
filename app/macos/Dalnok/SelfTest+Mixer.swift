@@ -478,6 +478,16 @@ extension SelfTest {
                               Set(strip.output.itemArray.map(\.tag)).isSuperset(of: [Int(stack.id), Int(outer.id)]),
                               "mixer output menu keeps both identically named stacks")
                     } else { check(false, "mixer strip exists for nested track") }
+                    // The Inspector's Output menu lists buses by name too: the duplicate "Stack" used to be
+                    // dropped from the menu and then indexed, which crashed the app when such a project opened.
+                    let wasInspectorHidden = w.inspector.isHidden
+                    if wasInspectorHidden { _ = perform("Inspector", exact: true) }
+                    w.headers.select(plain[0].id)
+                    let inspectorItems = w.inspector.output.itemArray
+                    check(inspectorItems.filter { $0.title == "Stack" }.count == 2 &&
+                          Set(inspectorItems.map(\.tag)).isSuperset(of: [Int(stack.id), Int(outer.id)]),
+                          "Inspector output menu keeps both identically named stacks")
+                    if wasInspectorHidden { _ = perform("Inspector", exact: true) }
                     check(s.track(stack.id)?.stack == outer.id && s.nesting(s.track(plain[0].id)!) == 2,
                           "a stack nests inside another (\(s.track(stack.id)?.stack ?? 0) vs \(outer.id))")
                     s.setStackCollapsed(outer.id, true)

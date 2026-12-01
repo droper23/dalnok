@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **Fixed:** opening a project whose buses share a name no longer crashes the app. The Inspector's Output menu dropped repeated titles (NSPopUpButton does) and then indexed the missing item, which raised an exception and left a layout crash behind it.
+
 - Guitar Studio’s add-module picker now lists modules in one categorized menu; its playback displays retain steady signal levels.
 
 - **Multi-sampled Sampler:** up to 16 zones, each with its own keys, velocities and root. Drop several files named by note (Piano_C4.wav, Gtr F#2.aif) and they map across the keyboard; layers on one note split by velocity.
