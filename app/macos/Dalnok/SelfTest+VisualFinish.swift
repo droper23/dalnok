@@ -4,6 +4,8 @@ import AppKit
 
 extension SelfTest {
     func visualFinish() {
+        graphiteControllerChoice()
+
         let stereo = StereoNeedleMeter(frame: CGRect(x: 0, y: 0, width: 160, height: 74))
         stereo.layoutSubtreeIfNeeded()
         stereo.push(0.02, 0.002)
@@ -51,6 +53,46 @@ extension SelfTest {
                   "repeated surface passes keep the same working scroll controls")
         }
     }
+
+    private func graphiteControllerChoice() {
+        let key = "graphiteBrushedMetal", defaults = UserDefaults.standard
+        let saved = defaults.object(forKey: key), previousPane = w.settings.pane
+        let settingsWasVisible = w.settings.window?.isVisible == true
+        defer {
+            if let saved { defaults.set(saved, forKey: key) } else { defaults.removeObject(forKey: key) }
+            NotificationCenter.default.post(name: Faceplate.wearChanged, object: nil)
+            w.settings.refresh()
+            w.settings.show(previousPane)
+            if !settingsWasVisible { w.settings.window?.orderOut(nil) }
+        }
+        let priorSearch = w.settings.search.stringValue
+        w.settings.search.stringValue = "brushed metal"
+        w.settings.searchChanged(nil)
+        check(w.settings.matches.contains(.appearance) == (Theme.look.devices == .rack),
+              "Graphite controller appearance choice is searchable only in Graphite")
+        w.settings.search.stringValue = priorSearch; w.settings.searchChanged(nil)
+        let tracks = s.tracks.map(\.id), undo = s.engine.undoName
+        let units = w.devicePanel.devices.map(ObjectIdentifier.init)
+        defaults.removeObject(forKey: key)
+        check(!Faceplate.brushedMetal, "Graphite controllers default to digital")
+        w.settings.refresh()
+        w.settings.graphiteControllers.selectItem(at: 1)
+        w.settings.graphiteControllersChanged(nil)
+        check(Faceplate.brushedMetal && defaults.bool(forKey: key) && !Faceplate.digitalControls,
+              "brushed-metal controller choice applies through Settings and persists")
+        w.settings.refresh()
+        check(w.settings.graphiteControllers.indexOfSelectedItem == 1,
+              "Settings restores the persisted brushed-metal choice")
+        w.settings.graphiteControllers.selectItem(at: 0)
+        w.settings.graphiteControllersChanged(nil)
+        check(!Faceplate.brushedMetal && Faceplate.digitalControls == (Theme.look.devices == .rack),
+              "digital controller choice applies only to Graphite")
+        check(s.tracks.map(\.id) == tracks && s.engine.undoName == undo &&
+              w.devicePanel.devices.map(ObjectIdentifier.init) == units,
+              "controller presentation changes preserve project, undo history and hosted device views")
+        check(Faceplate.preferenceKeys.contains(key), "plug-in defaults include the controller style choice")
+    }
+
 }
 
 @MainActor

@@ -133,8 +133,10 @@ enum FaceplateDisplay {
         case .cards: // no well: the screen is drawn straight onto the card's glass (FaceplateScreen.drawOnGlass)
             return rect.insetBy(dx: 4, dy: 4)
         case .rack:
-            Graphite.well(ctx, rect, radius: radius)
-            return rect.insetBy(dx: 4, dy: 4)
+            if Faceplate.digitalControls {
+                Graphite.well(ctx, rect, radius: radius)
+                return rect.insetBy(dx: 4, dy: 4)
+            }
         case .pedalboard: break
         }
         let outer = CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
@@ -155,7 +157,7 @@ enum FaceplateDisplay {
 
     /// Glass over a window: a soft diagonal glare and an inner shadow at the top edge.
     static func glass(_ ctx: CGContext, _ window: CGRect, radius: CGFloat) {
-        if Theme.look.devices == .schematic || Theme.look.devices == .cards || Theme.look.devices == .rack { return }
+        if Theme.look.devices == .schematic || Theme.look.devices == .cards || Faceplate.digitalControls { return }
         let path = CGPath(roundedRect: window, cornerWidth: radius, cornerHeight: radius, transform: nil)
         ctx.saveGState()
         ctx.addPath(path); ctx.clip()
@@ -272,7 +274,7 @@ class FaceplateScreen: NSView {
             Self.inkOnPaper(ctx, bounds.insetBy(dx: 4, dy: 4), invert: !lightFace)
             return
         }
-        if Theme.look.devices == .cards || Theme.look.devices == .rack { return } // optical/digital surfaces stay clear
+        if Theme.look.devices == .cards || Faceplate.digitalControls { return } // optical/digital surfaces stay clear
         FaceplateDisplay.wear(ctx, bounds.insetBy(dx: 4, dy: 4), radius: 3, seed: seed, amount: Faceplate.wear, lightFace: lightFace)
     }
 
@@ -580,7 +582,7 @@ final class MovingCoilMeter: FaceplateScreen {
     override func drawScreen(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         if Theme.look.devices == .cards { drawGlass(ctx); return }
-        if Theme.look.devices == .rack { drawTelemetry(ctx); return }
+        if Faceplate.digitalControls { drawTelemetry(ctx); return }
         let window = FaceplateDisplay.bezel(ctx, bounds, radius: 6)
         let faceR: CGFloat = 3
         let facePath = CGPath(roundedRect: window, cornerWidth: faceR, cornerHeight: faceR, transform: nil)

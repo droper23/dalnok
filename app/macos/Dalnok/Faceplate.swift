@@ -1,4 +1,4 @@
-// Graphite: every plug-in in the device panel is a hardware unit on a brushed graphite faceplate.
+// Graphite device controls: digital by default, with optional brushed-metal hardware faceplates.
 // Parameters become the control that suits them (a scaled knob, a stepped selector, a lit push switch), related
 // parameters ("Low Cut Frequency", "Low Cut Slope") share an engraved section, knob scales are printed with the
 // plug-in's own values, and thin LED meters show the unit's input and output (Settings can hide them).
@@ -7,6 +7,13 @@ import AppKit
 
 @MainActor
 enum Faceplate {
+    /// Graphite-only presentation choice; independent of project/plugin state.
+    static var brushedMetal: Bool {
+        get { UserDefaults.standard.bool(forKey: "graphiteBrushedMetal") }
+        set { store("graphiteBrushedMetal", newValue) }
+    }
+    static var digitalControls: Bool { Theme.look.devices == .rack && !brushedMetal }
+
     /// Input/output meters on each unit (Settings ▸ Plug-ins).
     static var showMeters: Bool {
         get { UserDefaults.standard.object(forKey: "deviceMeters") as? Bool ?? true }
@@ -63,7 +70,7 @@ enum Faceplate {
     static var fastVU: Bool { get { UserDefaults.standard.bool(forKey: "fastVU") } set { store("fastVU", newValue) } }
     /// Every key above, for tests that restore them.
     static let preferenceKeys = ["faceplateWear", "deviceMeters", "bypassShrink", "bypassDim", "bypassMotion", "lightFade", "readoutsFade",
-                                 "selectionGlow", "meterPeakHold", "fastVU"]
+                                 "selectionGlow", "meterPeakHold", "fastVU", "graphiteBrushedMetal"]
 
     /// A stable seed from a unit's name (FNV-1a), so its scratches and dust stay put between launches.
     static func seed(_ name: String) -> UInt64 {
@@ -165,8 +172,10 @@ enum Faceplate {
             Atelier.rule(ctx, CGPoint(x: r.minX + 14, y: r.minY + 1), CGPoint(x: r.minX + 54, y: r.minY + 1), weight: Atelier.heavy, color: accent.withAlphaComponent(dimmed ? 0.4 : 0.9))
             return
         case .rack:
-            Graphite.card(ctx, rect, accent: accent, dimmed: dimmed)
-            return
+            if digitalControls {
+                Graphite.card(ctx, rect, accent: accent, dimmed: dimmed)
+                return
+            }
         case .pedalboard: break
         }
         let path = CGPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), cornerWidth: 5, cornerHeight: 5, transform: nil)
@@ -285,7 +294,7 @@ enum Faceplate {
         if rect.height < line {
             if NSGraphicsContext.current?.isFlipped ?? true { rect.size.height = line } else { rect.origin.y -= line - rect.height; rect.size.height = line }
         }
-        if Theme.look.devices == .cards || Theme.look.devices == .schematic || Theme.look.devices == .rack { // printed digital/glass/ink labels
+        if Theme.look.devices == .cards || Theme.look.devices == .schematic || Faceplate.digitalControls { // printed digital/glass/ink labels
             let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color, .paragraphStyle: para]
             (text as NSString).draw(with: rect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], attributes: attrs)
             return
@@ -303,7 +312,7 @@ enum Faceplate {
 
     /// A machined knob: knurled skirt, brushed cap and a white pointer line.
     static func knob(_ ctx: CGContext, center c: CGPoint, radius r: CGFloat, angle a: CGFloat) {
-        if Theme.look.devices == .rack { Graphite.dial(ctx, center: c, radius: r, angle: a); return }
+        if digitalControls { Graphite.dial(ctx, center: c, radius: r, angle: a); return }
         ctx.saveGState()
         ctx.setShadow(offset: CGSize(width: 0, height: -1.5), blur: 3, color: NSColor.black.withAlphaComponent(0.7).cgColor)
         ctx.setFillColor(NSColor(white: 0.09, alpha: 1).cgColor)
@@ -365,15 +374,17 @@ enum Faceplate {
             Atelier.checkbox(ctx, CGRect(x: rect.midX - 7, y: rect.midY - 7, width: 14, height: 14), on: on)
             return
         case .rack:
-            let r = rect.insetBy(dx: 1, dy: 2)
-            let path = CGPath(roundedRect: r, cornerWidth: 3, cornerHeight: 3, transform: nil)
-            ctx.addPath(path); ctx.setFillColor((on ? color.withAlphaComponent(0.16) : Theme.hex(0x303640)).cgColor); ctx.fillPath()
-            ctx.addPath(path); ctx.setStrokeColor((on ? color.withAlphaComponent(0.6) : Theme.text.withAlphaComponent(0.13)).cgColor)
-            ctx.setLineWidth(0.8); ctx.strokePath()
-            let indicator = CGRect(x: r.minX + 5, y: r.midY - 1, width: r.width - 10, height: 2)
-            ctx.setFillColor((on ? color.withAlphaComponent(max(0.4, lit)) : Theme.textFaint.withAlphaComponent(0.5)).cgColor)
-            ctx.fill(indicator)
-            return
+            if digitalControls {
+                let r = rect.insetBy(dx: 1, dy: 2)
+                let path = CGPath(roundedRect: r, cornerWidth: 3, cornerHeight: 3, transform: nil)
+                ctx.addPath(path); ctx.setFillColor((on ? color.withAlphaComponent(0.16) : Theme.hex(0x303640)).cgColor); ctx.fillPath()
+                ctx.addPath(path); ctx.setStrokeColor((on ? color.withAlphaComponent(0.6) : Theme.text.withAlphaComponent(0.13)).cgColor)
+                ctx.setLineWidth(0.8); ctx.strokePath()
+                let indicator = CGRect(x: r.minX + 5, y: r.midY - 1, width: r.width - 10, height: 2)
+                ctx.setFillColor((on ? color.withAlphaComponent(max(0.4, lit)) : Theme.textFaint.withAlphaComponent(0.5)).cgColor)
+                ctx.fill(indicator)
+                return
+            }
         case .pedalboard: break
         }
         let key = CGPath(roundedRect: rect, cornerWidth: 3, cornerHeight: 3, transform: nil)
@@ -403,7 +414,7 @@ enum Faceplate {
     /// A small display under each control: a recessed window holding a dot-matrix readout (5 × 7 dots per
     /// character, every dot visible faintly when unlit, the lit ones glowing like a vacuum-fluorescent display).
     static func readoutWindow(_ ctx: CGContext, _ rect: CGRect, text: String, glow: CGFloat = 1) {
-        if Theme.look.devices == .rack {
+        if digitalControls {
             Graphite.text(text, in: rect, size: 9, color: Graphite.signal.withAlphaComponent(max(0.4, glow)), align: .center)
             return
         }
@@ -1254,7 +1265,7 @@ final class EtchedLabel: NSView {
                                     withAttributes: [.font: f, .foregroundColor: dimmed ? Theme.textFaint : Theme.text])
             return
         }
-        if Theme.look.devices == .cards || Theme.look.devices == .rack { // printed digital/glass title
+        if Theme.look.devices == .cards || Faceplate.digitalControls { // printed digital/glass title
             let f = Theme.ui(12.5, .semibold)
             (text as NSString).draw(at: CGPoint(x: 1, y: (bounds.height - f.ascender + f.descender) / 2 - 1),
                                     withAttributes: [.font: f, .foregroundColor: dimmed ? Theme.textFaint : Theme.text])
@@ -1313,7 +1324,7 @@ final class PlateButton: NSButton {
         let pressed = isHighlighted
         let enabled = isEnabled
         if isFlipped { ctx.translateBy(x: 0, y: bounds.height); ctx.scaleBy(x: 1, y: -1) } // draw y-up
-        if style == .key && Theme.look.devices == .rack {
+        if style == .key && Faceplate.digitalControls {
             let f = Theme.ui(8.5, .semibold), text = label.capitalized as NSString
             let size = text.size(withAttributes: [.font: f])
             let r = CGRect(x: bounds.midX - min(bounds.width - 2, size.width + 14) / 2,

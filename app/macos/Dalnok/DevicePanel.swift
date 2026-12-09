@@ -991,7 +991,13 @@ final class DeviceView: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSe
         display?.needsDisplay = true
         applySelection()
         CATransaction.begin(); CATransaction.setDisableActions(true); applyRecess(); CATransaction.commit()
-        for k in knobs { (k.knob as? FaceplateControl)?.needsDisplay = true }
+        // Style changes also affect titles, Open keys and readouts. Redraw in place so
+        // selection, gestures and the hosted editor lifecycle remain untouched.
+        func redraw(_ view: NSView) {
+            view.needsDisplay = true
+            view.subviews.forEach(redraw)
+        }
+        redraw(self)
     }
     required init?(coder: NSCoder) { fatalError() }
 

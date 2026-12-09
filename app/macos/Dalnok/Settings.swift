@@ -62,6 +62,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, NSMenuDele
     let countIn = SettingsController.checkbox("Count in one bar before recording")
     let metronome = SettingsController.checkbox("Metronome click")
     // Plug-ins
+    let graphiteControllers = NSPopUpButton(frame: .zero, pullsDown: false)
     let deviceMeters = SettingsController.checkbox("Show input and output meters on plug-ins (Graphite)")
     let isolatePlugins = SettingsController.checkbox("Run plug-ins in separate processes")
     /// How worn the plug-in units look (Graphite): 0 new … 1 well used.
@@ -400,12 +401,18 @@ final class SettingsController: NSWindowController, NSWindowDelegate, NSMenuDele
         appearanceNote.preferredMaxLayoutWidth = 380
         barsAndBeats.target = self; barsAndBeats.action = #selector(barsChanged(_:))
         secondaryClock.target = self; secondaryClock.action = #selector(clockChanged(_:))
+        trackHeight.setAccessibilityLabel("Default track height")
+        clipBounce.setAccessibilityLabel("Clip bounce")
+        peakHold.setAccessibilityLabel("Plug-in meter peak hold")
         trackHeight.target = self; trackHeight.action = #selector(trackHeightChanged(_:))
         trackHeight.widthAnchor.constraint(equalToConstant: 200).isActive = true
         trackHeightValue.font = Theme.mono(11); trackHeightValue.textColor = Theme.textDim
         deviceMeters.target = self; deviceMeters.action = #selector(metersChanged(_:))
         deviceMeters.title = "Show input and output meters on each unit"
         deviceMeters.toolTip = "Thin level meters on each plug-in's faceplate in the device panel"
+        graphiteControllers.addItems(withTitles: ["Digital", "Brushed Metal"])
+        graphiteControllers.target = self; graphiteControllers.action = #selector(graphiteControllersChanged(_:))
+        graphiteControllers.setAccessibilityLabel("Graphite plug-in controllers")
         wear.toolTip = "Scratches and grime on the metal, dust and smudges on the displays' glass"
         wear.setAccessibilityLabel("Plug-in wear")
         vuBallistics.addItems(withTitles: ["Standard VU (300 ms)", "Fast (100 ms)"])
@@ -432,6 +439,9 @@ final class SettingsController: NSWindowController, NSWindowDelegate, NSMenuDele
              "How lively dragged, dropped, new and deleted clips move: the lift, the spring between grid steps, the lean and the settle."),
             ("Device panel", slider(panelHeight, #selector(panelHeightChanged(_:)), { "+\(Int($0)) pt" }, from: "Compact", to: "Tall"),
              "Also by dragging the panel's top edge. Taller panels show more of each plug-in's parameters at once."),
+            ("Graphite controllers", graphiteControllers, "Digital telemetry surfaces or brushed metal faceplates with machined knobs and moving-coil meters. Applies immediately."),
+            ("Wear", slider(wear, #selector(wearChanged(_:)), pct), "Scratches and patina on brushed-metal controllers."),
+            ("VU needle", vuBallistics, "Response speed of moving-coil plug-in meters."),
             ("Plug-in controls", plainDials, "Atelier draws each parameter as an instrument (a sextant, a ruler, an inclined plane…); plain dials are quicker to read at a glance."),
             ("Figure motion", figureMotion, "Whether a plug-in's drawing keeps moving while you point at it, or moves only then."),
             ("Selection", selectionGlow, nil),
@@ -439,7 +449,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, NSMenuDele
             ("Peak hold", slider(peakHold, #selector(peakHoldChanged(_:)), secs), "How long the IN/OUT meters hold their highest LED."),
             ("Displays", smallButton("Reset Display Choices", #selector(resetDisplays)), "Back to the display Dalnok picks for each plug-in (right-click a unit ▸ Display to choose one)."),
             ("Motion", note("Animations follow System Settings ▸ Accessibility ▸ Display ▸ Reduce motion."), nil),
-        ], onlyFor: ["Plug-in controls": { Theme.look.devices == .schematic }, "Figure motion": { [.schematic, .cards].contains(Theme.look.devices) }, "Plug-in meters": rack, "Peak hold": rack, "VU needle": rack, "Wear": rack, "Displays": { Theme.look.devices != .schematic }])
+        ], onlyFor: ["Graphite controllers": rack, "Plug-in controls": { Theme.look.devices == .schematic }, "Figure motion": { [.schematic, .cards].contains(Theme.look.devices) }, "Plug-in meters": rack, "Peak hold": rack, "VU needle": { rack() && Faceplate.brushedMetal }, "Wear": { rack() && Faceplate.brushedMetal }, "Displays": { Theme.look.devices != .schematic }])
         // Audio
         for p in [outputPopup, inputPopup] { p.menu?.delegate = self; p.widthAnchor.constraint(equalToConstant: 320).isActive = true }
         outputPopup.menu?.title = "Output Device"
@@ -550,6 +560,7 @@ final class SettingsController: NSWindowController, NSWindowDelegate, NSMenuDele
         deviceMeters.state = Faceplate.showMeters ? .on : .off
         isolatePlugins.state = Engine.isolatePlugins ? .on : .off
         isolatePlugins.isEnabled = Engine.pluginHostAvailable
+        graphiteControllers.selectItem(at: Faceplate.brushedMetal ? 1 : 0)
         wear.doubleValue = Faceplate.wear
         clipBounce.doubleValue = Double(ClipLift.bounce)
         showHints.state = MainWindowController.showsHints ? .on : .off
@@ -656,6 +667,10 @@ final class SettingsController: NSWindowController, NSWindowDelegate, NSMenuDele
     @objc func isolationChanged(_ sender: Any?) { Engine.isolatePlugins = isolatePlugins.state == .on }
     @objc func showHintsChanged(_ sender: Any?) { MainWindowController.showsHints = showHints.state == .on }
     @objc func clipBounceChanged(_ sender: Any?) { ClipLift.bounce = CGFloat(clipBounce.doubleValue); showSliderValues() }
+    @objc func graphiteControllersChanged(_ sender: Any?) {
+        Faceplate.brushedMetal = graphiteControllers.indexOfSelectedItem == 1
+        refresh()
+    }
     @objc func wearChanged(_ sender: Any?) { Faceplate.wear = wear.doubleValue; showSliderValues() }
     @objc func peakHoldChanged(_ sender: Any?) { Faceplate.peakHold = peakHold.doubleValue; showSliderValues() }
     @objc func vuChanged(_ sender: Any?) { Faceplate.fastVU = vuBallistics.indexOfSelectedItem == 1 }
