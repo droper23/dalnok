@@ -3,8 +3,17 @@
 Updated 2026-12-09. Current priority: Milestone A1 visual finish and motion in all six looks.
 A0 (baseline/shared editor contract/compact native windows) is verified below.
 Branch `feat/core-daw-evolution`; worktree `/Users/derek/Projects/Code/DAW-core-evolution`.
-Base commit `16321fc`. Latest verified source commit: `3218287a003ad4f60c9e61c84d852cfb5db30187`.
+Base commit `16321fc`. Latest verified source commit: `f964aeb` (Graphite controller option; A1 baseline source `3218287`).
 The following documentation/evidence commit changes no application source. Do not merge into main without owner approval.
+
+## Graphite controller follow-up
+
+Owner requested the former brushed-metal controls as an option. Settings ▸ Appearance ▸
+Graphite controllers selects Digital (default) or Brushed Metal, persisted as
+`graphiteBrushedMetal`. Existing unit views redraw in place; no plugin/editor recreation.
+Full Graphite GUI runs pass at both rates (1325/1306 checks, 12 skips each); metal plugin
+interaction passes 77 checks; four-family focused visual tests and signed bundle pass.
+Details and verification are in [visual finish](visual-finish.md).
 
 ## Current visual milestone
 

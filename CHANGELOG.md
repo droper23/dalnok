@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **Graphite controllers:** choose Digital or Brushed Metal in Settings ▸ Appearance. The persistent choice applies immediately; metal controllers restore machined knobs, engraved faceplates, illuminated switches and moving-coil meters.
+
 - **Visual finish:** Graphite uses quiet digital telemetry cards and persistent value arcs; Warm Analog gains aluminum faders, stereo analogue indicators and a session desk; Prism gains clearer optical materials, daylight meters, glass browser/palette/piano roll; Atelier gains engraved keys, table headers, dial ferrules and scroll rails.
 - Toolbar presses and page arrivals have per-look motion; springs land at rest, interrupted feedback retargets smoothly, and recording indicators follow live Reduce Motion changes.
 - Clip/Devices tabs have their own device toolbar, preserving plug-in control sizes and keeping headers accessible. Theme previews and screenshots reflect the new materials. Analogue master indicators are peak-fed; LUFS/true peak remain the output measurements.

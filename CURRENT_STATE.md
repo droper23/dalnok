@@ -5,6 +5,15 @@ milestone: 0.4.0 released 2026-11-23 (four themes in six looks with their own fi
 ---
 # Current State
 
+## Latest (2026-12-09): optional brushed-metal Graphite controllers
+Settings ▸ Appearance ▸ Graphite controllers now offers Digital (default) and Brushed Metal.
+The choice persists and redraws plugin controls in place, including machined knobs, switches,
+readouts and moving-coil meters. Wear and needle response appear only for the metal option.
+Source `f964aeb`: full Graphite GUI runs pass at both rates (1325/1306 checks, 12 environment
+skips each), metal-mode plugin interactions pass 77 checks, and the signed bundle verifies.
+No project, plugin state, undo history or editor instance is replaced. Verification and native
+capture evidence are recorded in [visual progress](docs/core-development/visual-finish.md).
+
 ## Latest (2026-12-09): visual finish and motion in all six looks (A1)
 Owner priority: visual completeness and animation quality before new workspace features.
 Graphite digital cards/telemetry, Warm Analog console details and separate peak-fed analogue

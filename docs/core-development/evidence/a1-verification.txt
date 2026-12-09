@@ -63,3 +63,11 @@ Visual captures use generated band media, built-in/Apple processors, isolated pr
 Live recording retry: display unlocked; owned-window screencapture stalled.
 ScreenCaptureKit window-only capture: Failed due to failure to process first sample buffer.
 No usable video; no desktop, system audio or microphone capture. Temporal review unverified.
+
+GRAPHITE CONTROLLER OPTION — source f964aeb
+Full Graphite 48000: PASS, 1325 checks, 12 environment skips
+Full Graphite 44100: PASS, 1306 checks, 12 environment skips
+Metal-mode plugin interactions: PASS, 77 checks
+Focused Graphite/Warm/Prism Light/Atelier Light: PASS, 53/58/55/56 checks
+Native metal gallery: 33 fresh captures; hero and Appearance visually reviewed
+Build, API consistency, strict release bundle signature: PASS

@@ -152,3 +152,35 @@ env DALNOK_BACKGROUND=1 DALNOK_THEME=<style> DALNOK_VARIANT=<variant> DALNOK_SAM
 
 The temporary orchestration is `/tmp/dalnok-visual-perf.py`; the archive's JSON and command
 above are sufficient to reproduce the measurement without relying on that file.
+
+
+## Follow-up — optional Graphite brushed-metal controllers
+
+Settings ▸ Appearance ▸ Graphite controllers offers **Digital** (default) and **Brushed Metal**.
+The latter reuses the original hardware drawing: brushed faceplates, engraved labels, machined
+knobs, illuminated switches, dot-matrix readouts, recessed glass and moving-coil meters. The
+choice persists in `graphiteBrushedMetal` and is included in Reset Plug-in Defaults. Wear and
+needle-response rows appear only while the metal option is selected. It affects only Graphite.
+
+Presentation updates redraw the existing device subtree, preserving the project, undo history,
+parameter bindings and native plugin/editor lifecycle. No engine/API/DSP/schema changes.
+Native Retina review: `/tmp/dalnok-metal-gallery/graphite-dark`, 33 fresh captures; hero and
+Appearance page inspected. [Metal controller screenshot](evidence/a1-graphite-metal.png).
+SelfTest+VisualFinish covers defaults, persistence, Settings selection/search, switching back,
+theme isolation, view identity and project/undo retention. Verification results follow below.
+
+Follow-up source: `f964aeb`. `swift build` passes. Focused visual/motion checks pass in
+Graphite/Warm Analog/Prism Light/Atelier Light (53/58/55/56 checks). Metal-mode device/plugin
+interaction self-test passes 77 checks. API generation and diff consistency checks pass.
+An initial full run exposed three unnamed Appearance sliders; explicit labels were added.
+A subsequent overlapping test invocation reused the same preferences domain and disturbed
+panel-state checks; the final regression uses distinct process names to avoid that collision.
+The signed release app was rebuilt with the option. No engine tests were rerun for this UI-only
+change; the earlier 397-test engine result belongs to A1 as recorded above.
+
+Final isolated full Graphite regression: **2/2 PASS**, 1325 checks at 48 kHz and 1306 at
+44.1 kHz, 12 environment skips each (74 s). Logs: `/tmp/dalnok-metal-verified`.
+Focused logs: `/tmp/dalnok-metal-final-focused`; metal interaction logs:
+`/tmp/dalnok-metal-plugins`. `scripts/bundle.sh` and strict code-signature verification pass.
+Reproduce with `scripts/dev/selftest-matrix.sh -j 2 -l 'graphite:dark' -r '48000 44100'`;
+run one matrix invocation at a time because concurrent invocations use identical process names.
