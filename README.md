@@ -10,6 +10,7 @@ recording, editing, and mixing in a fast, focused native app, in the look you wo
 >
 > **Status: 0.4.0, preview release (pre-alpha).** Expect rough edges and save often.
 > What works and what doesn't is in [CURRENT_STATE.md](CURRENT_STATE.md); changes are in [CHANGELOG.md](CHANGELOG.md).
+> The next development phase is tracked in [Core DAW evolution](docs/core-development/progress.md); its milestones are in progress.
 
 ![Dalnok in the Prism theme: the arrangement playing, with the mixer and a device chain of plug-ins open](assets/screenshots/prism-dark.png)
 

@@ -41,3 +41,10 @@ sidechains, automation, delay compensation, **comping and take folders**, track 
 
 ## Phase 6: Refinement ⬜
 Performance, accessibility (automated VoiceOver-name and Tab audit of every window in every look, 2026-11-22; a listening pass with VoiceOver still to do), theme system (including analog; four themes with light/dark versions done 2026-11-22; Atelier redrawn as the engraved Codex, its controls drawn as instruments after a five-reviewer audit; plug-ins as lettered legend plates, engraved glyphs, one serif, 2026-11-22 night), Library sidebar and track Inspector (2026-11-22, every theme; phase invert in the engine; Library ▸ Files browser, moving Atelier figures, resizable device panel and a first-launch look chooser the same night; Settings in nine pages and moving figures in every look after a three-round UI audit, 2026-11-23 ([[UI Audit 2026-11-23]]); **released as 0.4.0** on 2026-11-23; next: the audit's open list), DAWproject interchange, Windows and Linux front ends, local AI assistance.
+
+## Core DAW evolution (2026-12-09, in progress)
+
+The A–G program is tracked in [core progress](docs/core-development/progress.md). Start with
+Milestone A visual/interaction review and additive native editor compatibility, then editing,
+composition, routing, mixing, export and hardening. Existing checked milestones above remain
+complete; verify source and evidence before reviving items from older audits.

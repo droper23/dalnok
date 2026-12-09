@@ -1,9 +1,25 @@
 ---
-updated: 2026-11-24
+updated: 2026-12-09
 phase: Phases 1, 3 and 4 complete; 2 (power-loss test) and 5 in progress
 milestone: 0.4.0 released 2026-11-23 (four themes in six looks with their own figures, Library and Inspector, Settings in nine pages)
 ---
 # Current State
+
+## Latest (2026-12-09): core evolution, first host/UI sub-milestone
+Work continues in `feat/core-daw-evolution`, separate worktree `../DAW-core-evolution`.
+See [core progress](docs/core-development/progress.md) for verified results, audit findings,
+priorities and exact resume commands, and the [plugin contract](docs/core-development/plugin-integration-contract.md)
+for the additive Studio Collection compatibility interface.
+
+Historical status sections below describe their dated builds. In particular, the November 16
+“Not yet”, architecture API version and recommended actions are not the current backlog.
+Live theme switching, streaming, loudness, input selection and separate-device support were
+subsequently implemented; use the newer evidence entries and source before scheduling work.
+Verified A0 source: `f4d1512`. Baseline engine tests: 397 pass; final GUI matrix: 12/12 PASS
+(six looks × 48/44.1 kHz, 12 environment SKIPs per run). API generation and real-time effect
+analysis pass, including the negative callback-allocation check. Native registry, compact
+sizing and polling lifecycle are tested. Plugin gesture/state undo remains open.
+The full requested A–G program remains in progress; this first step does not claim completion.
 
 ## Latest (2026-11-30): opening a project with same-named buses crashed
 - **Cause:** a project that holds two buses with one name (the reviewed project had two named "Stack") crashed as
@@ -663,7 +679,7 @@ smaller screen). Release standard: `08 - Testing and Benchmarks/Release Checklis
 - **UI pass 2:** see [[UI Audit 2026-11-16 follow-up]] (Warm Analog track palette, theme tokens, Concept Guide wrapping, MIDI-clip menu states). VoiceOver and musician testing still not done; theme changes still apply on reopening.
 - Site updates (parity, screenshots) are local; the previous session's site changes were also unpublished. Publishing is the owner's call (`scripts/publish-site.sh`).
 
-## Latest verified build
+## Historical baseline (2026-11-16)
 - `main`, 2026-11-16. macOS 27.3, Xcode 27.2, Swift 6.4.2, Apple clang 21, M3 Max.
 - `swift build` and release build: 0 warnings. `swift test --disable-sandbox`: 90 tests pass. `scripts/check.sh` passes (tests, capture/MIDI harnesses, record-crash, live smoke, GUI self-test).
 - GUI self-test: 185 checks, both Graphite and Warm Analog. `swift test`: 92 tests.
@@ -671,7 +687,7 @@ smaller screen). Release standard: `08 - Testing and Benchmarks/Release Checklis
 - Phase 1 exit review: [[Phase 1 Exit Review]]. UI audits: [[UI Audit 2026-11-16]], [[UI Audit 2026-11-16 follow-up]].
 - **Public parity page:** https://droper23.github.io/dalnok-status/ (source in `site/`, published by `scripts/publish-site.sh`).
 
-## Architecture (now)
+## Historical architecture (2026-11-16)
 C++20 engine (`engine/`) → C API (`dalnok.h`, v30) → AppKit UI (`app/macos/`). The **engine owns the
 project model**: tracks, clips in z-order, and a media pool. Every edit is a named, undoable command with
 compact scalar undo and whole-model snapshot undo for other edits, also reachable as JSON through the command catalog. The UI is a read-only view
@@ -729,7 +745,7 @@ slot, and retired ones come back through an SPSC queue. See [[System Overview]],
 | Punch in/out, count-in, and several armed audio tracks each recording its own input | `PunchTests`, `CycleTests`, `MultiInputTests` |
 | Audio Units and CLAP host like VST3 (state, missing plug-in keeps state, sidechain) | `AudioUnitHostingTests`, `AudioUnitDocumentTests`, `ClapHostingTests`; `scripts/ci/plugin-host.sh` |
 
-## Not yet / incomplete
+## Historical gaps (2026-11-16; superseded by newer entries)
 Every row in "Verified working" names the test, self-test or command behind it. This list is what has no such evidence yet.
 - Out-of-process hosting is opt-in (Settings ▸ Plug-ins ▸ Safety); not the default until isolated plug-ins process in parallel (ADR-0014, audit A-01).
 - Recovery snapshots do not isolate the app from plug-in crashes or hangs; power-loss durability has not been verified.
@@ -740,17 +756,17 @@ Every row in "Verified working" names the test, self-test or command behind it. 
 - Disk streaming. Media is fully decoded into RAM, about 23 MB per stereo minute at 48 kHz.
 - Input selection in the UI and handling sample-rate changes; the engine rate is fixed at launch.
 
-## Known defects
+## Historical defects (2026-11-16; check newer evidence)
 - Seeking while playing fades out and in (correct), but there's no automated test for click-free behavior.
 - Files with more than 2 channels keep only the first two.
 - The unsaved-changes sheet (Save / Don't Save / Cancel) is exercised manually only. The self-test avoids modal sheets.
 - Device-unplug fallback is polled every 0.5 s and untested with real hardware (no Scarlett connected during development).
 - Peak meters only. No LUFS or RMS yet.
 
-## Active objective
+## Historical audit objective (2026-11-16)
 Work the audit's ordered plan (`docs/audits/modernization-roadmap.md`): autosave and plug-in crash containment first, then model/sync scaling, reliability, module shape, and media/DSP headroom. Recording integrity still outranks everything else.
 
-## Next recommended action
+## Historical audit recommendations (2026-11-16)
 1. Autosave and crash recovery, then the pre-plug-in-init snapshot and out-of-process plug-in hosting (audit A-02, A-01a, A-01).
 2. Model scaling: linear compile, no whole-model copy per parameter edit, change-set refresh (A-04, A-03, A-05).
 3. Reliability: fuzz/property tests, handoff health metrics, project schema and migrations (A-10, A-14, A-16).

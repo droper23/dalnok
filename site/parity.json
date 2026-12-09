@@ -1,7 +1,7 @@
 {
   "product": "Dalnok",
-  "updated": "2026-11-23",
-  "milestone": "Recording, MIDI editing and motion (M8–M9)",
+  "updated": "2026-12-09",
+  "milestone": "Core DAW evolution: native editor compatibility and compact windows (A0)",
   "rubric": "Each feature is split into concrete steps. A verified step (backed by an automated test, the app's end-to-end self-test, or a measured benchmark) counts 1. An implemented-but-unverified step counts 0.5. Planned steps count 0. Feature % = step score ÷ steps. Overall parity weights features by priority (P0 = 3, P1 = 2, P2 = 1). A reference DAW's parity covers only the features that DAW has.",
   "references": {
     "logic": "Logic Pro",
@@ -1235,9 +1235,21 @@
         [
           "Device panel height resizable in every theme (remembered; more rows when tall)",
           "verified"
+        ],
+        [
+          "Native built-in editor registry with stable IDs, individual preferred/minimum sizes and generic fallback",
+          "verified"
+        ],
+        [
+          "Native editor window fits usable display bounds; compact tuner controls remain accessible",
+          "verified"
+        ],
+        [
+          "Native editor polling suspends on Controls and close; view detaches on close",
+          "verified"
         ]
       ],
-      "evidence": "App self-test with the test plug-in: the panel lists its parameter, sets it, shows the plug-in's text, and filters. Works for any VST3 (Vital: 2,855 parameters). Device panel: self-test turns a knob, edits the controller (one undo step), undoes it, and checks the knob follows changes made elsewhere. Folding and the Open/Controls flow: engine test foldingIsSavedUndoableAndSilent, editorTitleBarControlsReachesDalnok, and the deviceFolding self-test in both themes. Resizing: self-test drags the top edge (taller units, clamped at the base height)."
+      "evidence": "App self-test with the test plug-in: the panel lists its parameter, sets it, shows the plug-in's text, and filters. Works for any VST3 (Vital: 2,855 parameters). Device panel: self-test turns a knob, edits the controller (one undo step), undoes it, and checks the knob follows changes made elsewhere. Folding and the Open/Controls flow: engine test foldingIsSavedUndoableAndSilent, editorTitleBarControlsReachesDalnok, and the deviceFolding self-test in both themes. Resizing: self-test drags the top edge (taller units, clamped at the base height). Core evolution A0 (2026-12-09): SelfTest+Guitar covers dynamic registration, duplicate/non-finite rejection, unknown-ID fallback, preferred/minimum sizing, usable display bounds, 900×540 tuner controls and polling shutdown on Controls/close. Final six-look × 48/44.1 kHz matrix: 12/12 PASS (12 environment skips per run), source f4d1512; host plugin parameter/preset/module undo remains incomplete. Occlusion/inactive suspension is implemented but not independently exercised with real OS input."
     },
     {
       "id": "au",

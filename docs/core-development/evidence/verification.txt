@@ -1,0 +1,71 @@
+Core evolution A0 verification — 2026-12-09
+Source f4d151255c14bd8014dd1526b1f3668aa98fb768
+Hardware: Apple M3 Max / macOS 27.3 / Swift 6.4.2
+Baseline engine tests: ✔ Test run with 397 tests in 115 suites passed after 22.215 seconds.
+
+FINAL GUI MATRIX (12 environment skips/run; DALNOK_TEST_VST3 absent, Full Keyboard Access off)
+graphite-dark           48000  SELFTEST: PASS (12 skipped: the machine, pass 1300  (73s)
+graphite-dark           44100  SELFTEST: PASS (12 skipped: the machine, pass 1281  (73s)
+warmAnalog-dark         44100  SELFTEST: PASS (12 skipped: the machine, pass 1266  (75s)
+warmAnalog-dark         48000  SELFTEST: PASS (12 skipped: the machine, pass 1285  (75s)
+prism-dark              48000  SELFTEST: PASS (12 skipped: the machine, pass 1307  (75s)
+prism-dark              44100  SELFTEST: PASS (12 skipped: the machine, pass 1288  (75s)
+prism-light             44100  SELFTEST: PASS (12 skipped: the machine, pass 1288  (74s)
+prism-light             48000  SELFTEST: PASS (12 skipped: the machine, pass 1307  (74s)
+atelier-dark            48000  SELFTEST: PASS (12 skipped: the machine, pass 1312  (73s)
+atelier-dark            44100  SELFTEST: PASS (12 skipped: the machine, pass 1293  (73s)
+atelier-light           44100  SELFTEST: PASS (12 skipped: the machine, pass 1293  (73s)
+atelier-light           48000  SELFTEST: PASS (12 skipped: the machine, pass 1312  (73s)
+total 222s, 4 at a time; logs in /tmp/dalnok-core-final-matrix
+
+
+INITIAL BASELINE MATRIX (failures retained)
+graphite-dark           44100  SELFTEST: PASS (12 skipped: the machine, pass 1265  (74s)
+graphite-dark           48000  SELFTEST: PASS (12 skipped: the machine, pass 1284  (74s)
+warmAnalog-dark         48000  SELFTEST: PASS (12 skipped: the machine, pass 1269  (76s)
+warmAnalog-dark         44100  SELFTEST: PASS (12 skipped: the machine, pass 1250  (76s)
+prism-light             48000  SELFTEST: PASS (12 skipped: the machine, pass 1291  (77s)
+prism-dark              44100  SELFTEST: FAIL (1) (12 skipped: the mach pass 1271  (79s)
+prism-dark              48000  SELFTEST: FAIL (1) (12 skipped: the mach pass 1290  (79s)
+    prism-dark 48000: FAIL  recorded note length 0 ms (held ~250 ms)
+    prism-dark 44100: FAIL  recorded note length 116 ms (held ~250 ms)
+prism-light             44100  SELFTEST: PASS (12 skipped: the machine, pass 1272  (77s)
+atelier-dark            44100  SELFTEST: PASS (12 skipped: the machine, pass 1277  (75s)
+atelier-light           44100  SELFTEST: PASS (12 skipped: the machine, pass 1277  (75s)
+atelier-dark            48000  SELFTEST: PASS (12 skipped: the machine, pass 1296  (75s)
+atelier-light           48000  SELFTEST: PASS (12 skipped: the machine, pass 1296  (75s)
+total 228s, 4 at a time; logs in /tmp/dalnok-core-baseline-matrix
+
+
+SERIAL EXACT-BASELINE PRISM DARK RERUNS
+48000
+FAIL  LCD, tempo and meter follow the playhead (2.2.1.000)
+PASS  recorded note length 277 ms (held ~250 ms)
+SELFTEST: FAIL (1) (12 skipped: the machine, not Dalnok; see SKIP lines)
+44100
+PASS  recorded note length 267 ms (held ~250 ms)
+SELFTEST: PASS (12 skipped: the machine, not Dalnok; see SKIP lines)
+
+PERF
+PERF {"budgetMs":10.67,"budgetSkips":0,"callbacks":491,"clips":7,"isolated":0,"mainMaxMs":17.16,"mainOver50Ms":0,"mainP50Ms":0.82999999999999996,"mainP99Ms":7.3600000000000003,"mainPasses":701,"missedBlocks":0,"overloads":0,"seconds":5.2000000000000002,"slowTicksAt":[],"tickMaxMs":7.3399999999999999,"tickP50Ms":0.45000000000000001,"tickP99Ms":1.8,"tracks":7,"worstRenderMs":0.23999999999999999}
+
+
+LOAD
+LOAD prepare 0.01 s, plug-ins 0.00 s (1 calls, worst call 0.0 ms, slowest plug-in 0.00 s); 0/0 loaded, 0 isolated; dirty no; peak RSS 35 MB
+PLAY 158 blocks, mean 0.13 ms, worst 0.54 ms of 10.67 ms, 0 over the period; isolated missed 0, budget skips 0; dirty no
+
+
+BENCH64
+live path: 64 tracks (64 audible), 187 blocks of 512 frames: avg 125.7 us, worst 220.3 us (budget 10667 us, 1.2% avg load)
+offline: 2 s of 64 tracks (64 audible) in 20 ms (102x realtime)
+
+
+RT
+Homebrew clang version 23.1.6
+engine sources: effect-clean
+negative check: violation correctly rejected
+
+
+No engine/DSP/schema/API modifications. No before/after speedup claim. Native startup and app RSS remain unmeasured.
+Known baseline sleep races replaced by device-clock and exact UI-state waits. Numeric assertions unchanged.
+API generation: up to date. Build/release bundle pass; signatures verified. Sanitizer/fuzz/hardware/real VoiceOver not rerun.

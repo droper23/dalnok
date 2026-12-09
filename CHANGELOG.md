@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Native built-in plug-in editors now register their factories and window dimensions through a shared host registry. Guitar Studio and Guitar Tune use it; unknown editors keep the searchable Controls panel.
+- Native plug-in windows fit usable display space, with polling suspended while their editor is hidden, occluded or inactive. Compact tuner sizing and editor cleanup have end-to-end checks.
+- GUI recording and tempo-map checks wait for device/UI state instead of assuming fixed delays, retaining their original duration and display assertions.
+
 - **Fixed:** opening a project whose buses share a name no longer crashes the app. The Inspector's Output menu dropped repeated titles (NSPopUpButton does) and then indexed the missing item, which raised an exception and left a layout crash behind it.
 
 - Guitar Studio’s add-module picker now lists modules in one categorized menu; its playback displays retain steady signal levels.
