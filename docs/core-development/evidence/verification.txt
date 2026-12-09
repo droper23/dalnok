@@ -69,3 +69,8 @@ negative check: violation correctly rejected
 No engine/DSP/schema/API modifications. No before/after speedup claim. Native startup and app RSS remain unmeasured.
 Known baseline sleep races replaced by device-clock and exact UI-state waits. Numeric assertions unchanged.
 API generation: up to date. Build/release bundle pass; signatures verified. Sanitizer/fuzz/hardware/real VoiceOver not rerun.
+
+FINAL DELIVERY
+Final bundle build: PASS. codesign --verify --deep --strict: PASS.
+GitHub Pages deployment 48270894731: success. Live parity JSON updated 2026-12-09; three native-editor steps verified.
+Dedicated feature branch pushed; code main unchanged.

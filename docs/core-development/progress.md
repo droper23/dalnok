@@ -112,6 +112,16 @@ Twelve environment checks per run are skipped: third-party UI/loading fixture no
 (`DALNOK_TEST_VST3`) and Full Keyboard Access is off. Actual VoiceOver and physical device
 hotplug/loopback/simultaneous capture are not newly verified. The matrix result excludes these twelve checks.
 
+## Delivery
+
+- Source and evidence pushed to `origin/feat/core-daw-evolution`; code main remains unchanged.
+- Final `scripts/bundle.sh` passes; `codesign --verify --deep --strict dist/Dalnok.app` passes.
+  Built app: `/Users/derek/Projects/Code/DAW-core-evolution/dist/Dalnok.app`.
+- Published **site/ only** with `scripts/publish-site.sh`. GitHub Pages run `48270894731`
+  completed successfully; live `parity.json` fetched and checked on 2026-12-09: all three
+  native-editor steps verified. [Public parity](https://droper23.github.io/dalnok-status/).
+- Worktree clean after commits. Original checkout/worktree changes remain untouched.
+
 ## Resume
 
 1. Read this file and contract, inspect `git status`/`git log -3`; work in the dedicated worktree.

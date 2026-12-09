@@ -19,6 +19,7 @@ Verified A0 source: `f4d1512`. Baseline engine tests: 397 pass; final GUI matrix
 (six looks × 48/44.1 kHz, 12 environment SKIPs per run). API generation and real-time effect
 analysis pass, including the negative callback-allocation check. Native registry, compact
 sizing and polling lifecycle are tested. Plugin gesture/state undo remains open.
+The native-editor parity update is published and verified live (2026-12-09).
 The full requested A–G program remains in progress; this first step does not claim completion.
 
 ## Latest (2026-11-30): opening a project with same-named buses crashed
