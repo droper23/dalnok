@@ -9,7 +9,9 @@ import QuartzCore
 enum Motion {
     static let quick = 0.12, standard = 0.16, gentle = 0.24
     /// Self-tests and screenshots force motion on or off; otherwise follow the system setting.
-    static var override: Bool?
+    static var override: Bool? {
+        didSet { if oldValue != override { refreshPulses() } }
+    }
     static var reduced: Bool { override.map { !$0 } ?? NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     /// Implicit layer animations inside `body` (instant when motion is reduced).
@@ -50,9 +52,26 @@ enum Motion {
         }, completionHandler: completion)
     }
 
-    /// A slow breathing opacity pulse (recording indicators). Removed with `stopPulse`.
+    // Weak keys let a removed strip or window disappear even during recording.
+    private static let pulses = NSMapTable<CALayer, CABasicAnimation>.weakToStrongObjects()
+    private static let accessibilityObserver = NSWorkspace.shared.notificationCenter.addObserver(
+        forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main
+    ) { _ in MainActor.assumeIsolated { refreshPulses() } }
+
+    private static func refreshPulses() {
+        let steady = reduced
+        for case let layer as CALayer in pulses.keyEnumerator() {
+            if steady { layer.removeAnimation(forKey: "pulse") }
+            else if layer.animation(forKey: "pulse") == nil, let pulse = pulses.object(forKey: layer) {
+                layer.add(pulse, forKey: "pulse")
+            }
+        }
+    }
+
+    /// Recording indicators follow live accessibility changes even when the transport state stays the same.
     static func pulse(_ layer: CALayer?, from: Float = 1, to: Float = 0.35, period: Double = 1.0) {
-        guard let layer, layer.animation(forKey: "pulse") == nil, !reduced else { return }
+        guard let layer, pulses.object(forKey: layer) == nil else { return }
+        _ = accessibilityObserver
         let a = CABasicAnimation(keyPath: "opacity")
         a.fromValue = from
         a.toValue = to
@@ -60,34 +79,51 @@ enum Motion {
         a.autoreverses = true
         a.repeatCount = .infinity
         a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        layer.add(a, forKey: "pulse")
+        pulses.setObject(a, forKey: layer)
+        if !reduced { layer.add(a, forKey: "pulse") }
     }
-    static func stopPulse(_ layer: CALayer?) { layer?.removeAnimation(forKey: "pulse") }
+    static func stopPulse(_ layer: CALayer?) {
+        guard let layer else { return }
+        pulses.removeObject(forKey: layer)
+        layer.removeAnimation(forKey: "pulse")
+    }
 
-    /// A page arriving (a Settings page, a first-launch step, a panel's new contents), in the look's own character:
-    /// Graphite quick and exact (a short slide), Warm Analog like a lamp warming up (a slower fade from dim), Prism as
-    /// light through glass (a fade with a slight zoom), Atelier as a sheet laid down (a fade with a small drift up).
+    /// The text becomes legible early while the sheet or glass finishes moving.
     static func pageIn(_ view: NSView?) {
-        guard let view, !reduced else { return }
+        guard let view else { return }
+        guard !reduced, !view.isHiddenOrHasHiddenAncestor else {
+            view.layer?.removeAnimation(forKey: "pageIn")
+            return
+        }
         view.wantsLayer = true
         guard let layer = view.layer else { return }
-        let fade = CABasicAnimation(keyPath: "opacity")
-        fade.fromValue = Theme.look.motion == .lamp ? 0.15 : 0
-        fade.toValue = 1
-        let move = CABasicAnimation(keyPath: "transform")
-        var duration = 0.22
+        let visible = layer.animation(forKey: "pageIn") == nil ? nil : layer.presentation()
+        let travel: CATransform3D
+        let duration: Double
         switch Theme.look.motion {
-        case .glass: move.fromValue = CATransform3DMakeScale(0.985, 0.985, 1); duration = 0.3
-        case .lamp: move.fromValue = CATransform3DIdentity; duration = 0.34
-        case .drafting: move.fromValue = CATransform3DMakeTranslation(0, view.isFlipped ? 6 : -6, 0); duration = 0.28
-        default: move.fromValue = CATransform3DMakeTranslation(8, 0, 0); duration = 0.18
+        case .standard: travel = CATransform3DMakeTranslation(5, 0, 0); duration = 0.16
+        case .glass: travel = CATransform3DMakeScale(0.986, 0.986, 1); duration = 0.27
+        case .drafting: travel = CATransform3DMakeTranslation(0, view.isFlipped ? 5 : -5, 0); duration = 0.23
+        case .lamp: travel = CATransform3DIdentity; duration = 0.21
         }
-        move.toValue = CATransform3DIdentity
-        let g = CAAnimationGroup()
-        g.animations = [fade, move]
-        g.duration = duration
-        g.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.2, 1)
-        layer.add(g, forKey: "pageIn")
+        let group = CAAnimationGroup()
+        group.duration = duration
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = visible?.opacity ?? (Theme.look.motion == .lamp ? 0.38 : 0.12) * layer.opacity
+        fade.toValue = layer.opacity
+        fade.duration = Theme.look.motion == .lamp ? duration : duration * 0.72
+        fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        if Theme.look.motion == .lamp {
+            group.animations = [fade]
+        } else {
+            let move = CABasicAnimation(keyPath: "transform")
+            move.fromValue = NSValue(caTransform3D: visible?.transform ?? CATransform3DConcat(layer.transform, travel))
+            move.toValue = NSValue(caTransform3D: layer.transform)
+            move.duration = duration
+            move.timingFunction = CAMediaTimingFunction(controlPoints: 0.20, 0.77, 0.22, 1)
+            group.animations = [fade, move]
+        }
+        layer.add(group, forKey: "pageIn")
     }
 
     /// Warm lamp filaments catch quickly and cool gradually. Start at the visible brightness
@@ -103,14 +139,63 @@ enum Motion {
         layer.add(a, forKey: "filament")
     }
 
-    /// A quick scale "tick" (metronome beats, confirmations). Scales around the layer's center.
+    /// Normal operation can skip an entirely covered window. A forced animation also works in
+    /// a scripted background capture. Hidden controls and ordered-out windows always land immediately.
+    fileprivate static func canDraw(_ view: NSView) -> Bool {
+        guard !view.isHiddenOrHasHiddenAncestor, let window = view.window,
+              window.isVisible, !window.isMiniaturized else { return false }
+        return override == true || window.occlusionState.contains(.visible)
+    }
+
+    /// A transport or toolbar press. The model is set immediately. A release or second press
+    /// picks up from the size currently on screen, including an in-flight beat or confirmation.
+    static func press(_ view: NSView, down: Bool) {
+        guard let layer = view.layer else { return }
+        let depth: CGFloat, release: Double
+        let settle: CAMediaTimingFunction
+        switch Theme.look.motion {
+        case .standard: (depth, release) = (0.950, 0.11); settle = CAMediaTimingFunction(name: .easeOut)
+        case .lamp: (depth, release) = (0.915, 0.16); settle = CAMediaTimingFunction(controlPoints: 0.16, 0.78, 0.25, 1)
+        case .glass: (depth, release) = (0.940, 0.22); settle = CAMediaTimingFunction(controlPoints: 0.19, 1.25, 0.32, 1)
+        case .drafting: (depth, release) = (0.970, 0.14); settle = CAMediaTimingFunction(name: .easeInEaseOut)
+        }
+        let animated = !reduced && canDraw(view)
+        let start = (layer.presentation() ?? layer).transform.m11
+        let target = down && animated ? depth : 1
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        centerAnchor(layer)
+        layer.removeAnimation(forKey: "press")
+        layer.removeAnimation(forKey: "bounce")
+        layer.transform = CATransform3DMakeScale(target, target, 1)
+        if animated && abs(start - target) > 0.0001 {
+            let a = CABasicAnimation(keyPath: "transform.scale")
+            a.fromValue = start
+            a.toValue = target
+            a.duration = down ? 0.075 : release
+            a.timingFunction = down ? CAMediaTimingFunction(name: .easeOut) : settle
+            layer.add(a, forKey: "press")
+        }
+        CATransaction.commit()
+    }
+
+    /// A beat or confirmation. Scale relative to the resting size and soften the last
+    /// frames of the return so adjacent beats never snap back to the model.
     static func bounce(_ layer: CALayer?, scale: CGFloat = 1.18, duration: Double = 0.18) {
-        guard let layer, !reduced else { return }
+        guard let layer else { return }
+        guard !reduced else { layer.removeAnimation(forKey: "bounce"); return }
+        let rest = layer.transform.m11
+        let strength: CGFloat = switch Theme.look.motion {
+        case .standard: 0.72
+        case .lamp: 0.82
+        case .glass: 1
+        case .drafting: 0.52
+        }
         let a = CAKeyframeAnimation(keyPath: "transform.scale")
-        a.values = [1, scale, 1]
-        a.keyTimes = [0, 0.3, 1]
+        a.values = [(layer.presentation() ?? layer).transform.m11, rest * (1 + (scale - 1) * strength), rest]
+        a.keyTimes = [0, 0.26, 1]
         a.duration = duration
-        a.timingFunctions = [CAMediaTimingFunction(name: .easeOut), CAMediaTimingFunction(name: .easeIn)]
+        a.timingFunctions = [CAMediaTimingFunction(name: .easeOut), CAMediaTimingFunction(name: .easeInEaseOut)]
         layer.add(a, forKey: "bounce")
     }
 
@@ -167,7 +252,11 @@ enum Motion {
             switch self {
             case .easeOut: return 1 - pow(1 - t, 3)
             case .easeInOut: return t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2
-            case .spring: return 1 - exp(-6 * t) * cos(9 * t) * (1 - t) // one soft overshoot, settles exactly at 1
+            case .spring:
+                // Underdamped unit step, from rest to rest over one damped cycle.
+                // Normalize its displacement so the final frame lands exactly on the model.
+                let omega = 2 * Double.pi
+                return (1 - exp(-7 * t) * (cos(omega * t) + 7 / omega * sin(omega * t))) / (1 - exp(-7))
             }
         }
     }
@@ -188,13 +277,16 @@ final class MotionDriver: NSObject {
     private let step: @MainActor (Double) -> Void
     private let completion: (@MainActor () -> Void)?
     private var link: CADisplayLink?
+    private weak var view: NSView?
     private var began = 0.0
     private(set) var running = false
     init(duration: Double, curve: Motion.Curve, step: @escaping @MainActor (Double) -> Void, completion: (@MainActor () -> Void)?) {
         self.duration = duration; self.curve = curve; self.step = step; self.completion = completion
     }
     func start(on view: NSView) {
-        guard duration > 0, view.window != nil else { finish(); return }
+        guard !ended, !running else { return }
+        guard duration > 0, Motion.canDraw(view) else { finish(); return }
+        self.view = view
         began = CACurrentMediaTime()
         running = true
         let l = view.displayLink(target: self, selector: #selector(tick))
@@ -207,7 +299,9 @@ final class MotionDriver: NSObject {
         }
     }
     @objc private func tick(_ l: CADisplayLink) {
-        let t = min(1, (CACurrentMediaTime() - began) / duration)
+        guard running else { return }
+        guard !Motion.reduced, let view, Motion.canDraw(view) else { finish(); return }
+        let t = min(1, max(0, (l.targetTimestamp - began) / duration))
         if t >= 1 { finish() } else { step(curve(t)) }
     }
     private var ended = false

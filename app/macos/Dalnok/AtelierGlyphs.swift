@@ -33,7 +33,7 @@ enum AtelierGlyphs {
 
     // MARK: Pen
 
-    private static let line: CGFloat = 1.1, hair: CGFloat = 0.55
+    private static let line: CGFloat = 1.2, hair: CGFloat = 0.65
     private static func stroke(_ ctx: CGContext, _ p: CGPath, _ w: CGFloat = line) {
         ctx.addPath(p); ctx.setLineWidth(w); ctx.setLineJoin(.round); ctx.setLineCap(.round); ctx.setStrokeColor(NSColor.black.cgColor); ctx.strokePath()
     }
@@ -73,14 +73,24 @@ enum AtelierGlyphs {
     private static func draw(_ s: String, _ ctx: CGContext) {
         switch s {
         case "play.fill":
-            let p = poly([CGPoint(x: 5, y: 3.5), CGPoint(x: 15, y: 9), CGPoint(x: 5, y: 14.5)])
-            hatch(ctx, p, spacing: 1.3); stroke(ctx, p)
+            let p = poly([CGPoint(x: 3.5, y: 2), CGPoint(x: 16, y: 9), CGPoint(x: 3.5, y: 16)])
+            hatch(ctx, p, spacing: 2.1); stroke(ctx, p)
+            let lip = CGMutablePath()
+            lip.move(to: CGPoint(x: 5.5, y: 4.8)); lip.addLine(to: CGPoint(x: 12.9, y: 9))
+            stroke(ctx, lip, hair)
         case "pause.fill":
-            for x in [4.5, 10.5] as [CGFloat] { let r = rect(x, 3.5, 3.4, 11); hatch(ctx, r, spacing: 1.2); stroke(ctx, r) }
+            for x in [3.2, 10.3] as [CGFloat] {
+                let face = rect(x, 2.3, 4.1, 12.3)
+                block(ctx, face.boundingBox, depth: 1.1)
+                hatch(ctx, face, spacing: 2)
+            }
         case "circle.fill": // record: a turned button, densely engraved (the tint makes it the one red)
-            let r = CGRect(x: 3.5, y: 3.5, width: 11, height: 11)
-            let c = CGPath(ellipseIn: r, transform: nil)
-            hatch(ctx, c, spacing: 1.0); hatch(ctx, c, spacing: 1.4, angle: -.pi / 4, alpha: 0.6); stroke(ctx, c)
+            let r = CGRect(x: 2.5, y: 2.5, width: 13, height: 13)
+            let rim = CGPath(ellipseIn: r, transform: nil)
+            stroke(ctx, rim)
+            let face = CGPath(ellipseIn: r.insetBy(dx: 1.65, dy: 1.65), transform: nil)
+            ctx.addPath(face); ctx.setFillColor(NSColor.black.withAlphaComponent(0.50).cgColor); ctx.fillPath()
+            hatch(ctx, face, spacing: 1.9)
         case "backward.end.fill":
             let bar = rect(3.5, 4, 2.2, 10); hatch(ctx, bar, spacing: 1); stroke(ctx, bar, 0.9)
             let p = poly([CGPoint(x: 14.5, y: 4), CGPoint(x: 7, y: 9), CGPoint(x: 14.5, y: 14)])
@@ -93,7 +103,7 @@ enum AtelierGlyphs {
             f.addArc(center: CGPoint(x: 9, y: 9), radius: 6, startAngle: .pi + 0.35, endAngle: 2 * .pi - 0.35, clockwise: false)
             stroke(ctx, f)
             arrow(ctx, at: CGPoint(x: 9 + 6 * cos(.pi - 0.35), y: 9 + 6 * sin(.pi - 0.35)), angle: .pi + 1.3)
-            arrow(ctx, at: CGPoint(x: 9 + 6 * cos(-0.35), y: 9 + 6 * sin(-0.35)), angle: 1.3 - .pi + .pi)
+            arrow(ctx, at: CGPoint(x: 9 + 6 * cos(-0.35), y: 9 + 6 * sin(-0.35)), angle: .pi / 2 - 0.35)
         case "metronome.fill": // a pyramid case, its front hatched, a pendulum with its weight
             let body = poly([CGPoint(x: 3.5, y: 2.5), CGPoint(x: 14.5, y: 2.5), CGPoint(x: 11, y: 15.5), CGPoint(x: 7, y: 15.5)])
             let side = poly([CGPoint(x: 9, y: 2.5), CGPoint(x: 14.5, y: 2.5), CGPoint(x: 11, y: 15.5), CGPoint(x: 9.6, y: 15.5)])
@@ -104,9 +114,9 @@ enum AtelierGlyphs {
         case "123.rectangle": // count-in: a ruled card with three numerals
             let r = CGRect(x: 2, y: 4, width: 13, height: 10)
             block(ctx, r, depth: 1.5)
-            let f = Theme.title(7, .semibold)
+            let f = Theme.title(7.5, .semibold)
             NSGraphicsContext.saveGraphicsState()
-            ("123" as NSString).draw(at: CGPoint(x: 3.7, y: 5.2), withAttributes: [.font: f, .foregroundColor: NSColor.black])
+            ("123" as NSString).draw(at: CGPoint(x: 2.8, y: 4.7), withAttributes: [.font: f, .foregroundColor: NSColor.black])
             NSGraphicsContext.restoreGraphicsState()
         case "magnifyingglass":
             let lens = CGPath(ellipseIn: CGRect(x: 2.5, y: 6, width: 9.5, height: 9.5), transform: nil)

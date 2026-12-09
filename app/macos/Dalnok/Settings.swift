@@ -437,9 +437,6 @@ final class SettingsController: NSWindowController, NSWindowDelegate, NSMenuDele
             ("Selection", selectionGlow, nil),
             ("Plug-in meters", deviceMeters, nil),
             ("Peak hold", slider(peakHold, #selector(peakHoldChanged(_:)), secs), "How long the IN/OUT meters hold their highest LED."),
-            ("VU needle", vuBallistics, "The standard movement settles in about 300 ms; the fast one follows transients more closely."),
-            ("Wear", slider(wear, #selector(wearChanged(_:)), pct, from: "New", to: "Well used"),
-             "Scratches and grime on the metal; dust, smudges and an aged VU face behind the glass."),
             ("Displays", smallButton("Reset Display Choices", #selector(resetDisplays)), "Back to the display Dalnok picks for each plug-in (right-click a unit ▸ Display to choose one)."),
             ("Motion", note("Animations follow System Settings ▸ Accessibility ▸ Display ▸ Reduce motion."), nil),
         ], onlyFor: ["Plug-in controls": { Theme.look.devices == .schematic }, "Figure motion": { [.schematic, .cards].contains(Theme.look.devices) }, "Plug-in meters": rack, "Peak hold": rack, "VU needle": rack, "Wear": rack, "Displays": { Theme.look.devices != .schematic }])

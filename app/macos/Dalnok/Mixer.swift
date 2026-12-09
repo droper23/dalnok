@@ -34,6 +34,7 @@ final class MixerPanel: NSView {
         doc.addSubview(stack)
         scroll.documentView = doc
         scroll.hasHorizontalScroller = true
+        Atelier.installScrollers(in: scroll)
         scroll.autohidesScrollers = true
         scroll.drawsBackground = false
         scroll.translatesAutoresizingMaskIntoConstraints = false
@@ -300,6 +301,7 @@ final class ChannelStrip: NSView {
         routingDoc.addSubview(routingStack)
         routingScroll.documentView = routingDoc
         routingScroll.hasVerticalScroller = true
+        Atelier.installScrollers(in: routingScroll)
         routingScroll.autohidesScrollers = true
         routingScroll.scrollerStyle = .overlay
         routingScroll.drawsBackground = false
@@ -392,6 +394,15 @@ final class ChannelStrip: NSView {
         color.setFill(); NSRect(x: 0, y: 0, width: bounds.width, height: 3).fill() // track color along the top
         Theme.separator.setFill(); NSRect(x: bounds.width - 1, y: 0, width: 1, height: bounds.height).fill()
         if Theme.look.consoleMixer, let ctx = NSGraphicsContext.current?.cgContext { // a channel module: screwed to the frame
+            ctx.setFillColor(NSColor.white.withAlphaComponent(isSelected ? 0.07 : 0.025).cgColor)
+            ctx.fill(CGRect(x: 1, y: 4, width: bounds.width - 2, height: 22))
+            let well = convert(meter.bounds, from: meter).insetBy(dx: -3, dy: -5)
+            ctx.addPath(CGPath(roundedRect: well, cornerWidth: 3, cornerHeight: 3, transform: nil))
+            ctx.setFillColor(Theme.hex(0x100E0C).cgColor); ctx.fillPath()
+            ctx.addPath(CGPath(roundedRect: well, cornerWidth: 3, cornerHeight: 3, transform: nil))
+            ctx.setStrokeColor(NSColor.white.withAlphaComponent(0.08).cgColor); ctx.setLineWidth(0.7); ctx.strokePath()
+            ctx.setFillColor(NSColor.black.withAlphaComponent(0.55).cgColor)
+            ctx.fill(CGRect(x: bounds.width - 2, y: 4, width: 1, height: bounds.height - 8))
             for p in [CGPoint(x: 7, y: 9), CGPoint(x: bounds.width - 8, y: 9), CGPoint(x: 7, y: bounds.height - 8), CGPoint(x: bounds.width - 8, y: bounds.height - 8)] {
                 Analog.screw(ctx, at: p, radius: 2.5)
             }
@@ -588,7 +599,7 @@ final class MasterStrip: NSView {
     let fader = FaderControl()
     let meter = MeterView()
     let dbLabel = NSTextField(labelWithString: "")
-    let needle = NeedleMeter() // Warm Analog only
+    let needle = StereoNeedleMeter() // Warm Analog only
     /// Loudness (EBU R128): integrated LUFS large, short-term and true peak below; click to start a new measurement.
     let loudness = NSTextField(labelWithString: "")
     var onResetLoudness: (() -> Void)?
@@ -616,9 +627,9 @@ final class MasterStrip: NSView {
         needle.isHidden = !Theme.look.consoleMixer
         needle.setAccessibilityLabel("Master needle meter")
         NSLayoutConstraint.activate([
-            widthAnchor.constraint(equalToConstant: Theme.look.consoleMixer ? 112 : 86),
+            widthAnchor.constraint(equalToConstant: Theme.look.consoleMixer ? 176 : 86),
             needle.topAnchor.constraint(equalTo: topAnchor, constant: 10), needle.centerXAnchor.constraint(equalTo: centerXAnchor),
-            needle.widthAnchor.constraint(equalToConstant: 100), needle.heightAnchor.constraint(equalToConstant: Theme.look.consoleMixer ? 62 : 0),
+            needle.widthAnchor.constraint(equalToConstant: 160), needle.heightAnchor.constraint(equalToConstant: Theme.look.consoleMixer ? 74 : 0),
             row.topAnchor.constraint(equalTo: needle.bottomAnchor, constant: Theme.look.consoleMixer ? 10 : 20), row.centerXAnchor.constraint(equalTo: centerXAnchor),
             fader.widthAnchor.constraint(equalToConstant: 44), meter.widthAnchor.constraint(equalToConstant: 16),
             row.bottomAnchor.constraint(equalTo: dbLabel.topAnchor, constant: -2),

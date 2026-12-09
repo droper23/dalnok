@@ -130,7 +130,7 @@ final class TimelineView: NSView {
     private var knownClips: [DalnokClipId: (clip: ClipView, track: TrackView, laneIndex: Int)] = [:]
     /// The tracks a solo silenced at the last model change (their clips fade back in, or out, when it changes).
     private var knownQuiet: Set<DalnokTrackId> = []
-    static let soloSilencedAlpha: CGFloat = 0.38
+    static var soloSilencedAlpha: CGFloat { Theme.look.arrangement == .glass ? 0.65 : 0.55 }
     private struct Marquee { let start: CGPoint; var end: CGPoint; let initial: Set<DalnokClipId>; var moved = false }
     private var marquee: Marquee?
     /// Ruler gesture: a click seeks; a drag draws, moves or resizes the cycle region.
@@ -2123,7 +2123,7 @@ extension TimelineView {
         if clip.gainDb != 0 { tags.append(clip.gainDb.isFinite ? String(format: "%+.1f dB", clip.gainDb) : "−∞ dB") }
         let name = clip.isMidi && clip.name == "MIDI" ? track.name : clip.name
         if glass {
-            drawTitle(ctx, name, tags: tags.isEmpty ? "" : "   " + tags.joined(separator: "   "), fg: Theme.isLight ? (Theme.text.blended(withFraction: 0.3, of: tint.base) ?? Theme.text) // dark ink on pale glass (audit: low contrast)
+            drawTitle(ctx, name, tags: tags.isEmpty ? "" : "   " + tags.joined(separator: "   "), fg: Theme.isLight ? Theme.text // stable high-contrast ink on pale glass, including solo-silenced regions
                                                                                      : OKLCH.adjust(tint.base, dl: 0.2, chromaScale: 0.5),
                       at: CGPoint(x: max(rect.minX, 0) + 7, y: rect.minY + 2))
         } else {

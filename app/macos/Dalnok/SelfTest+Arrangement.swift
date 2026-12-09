@@ -564,6 +564,7 @@ extension SelfTest {
         await recordingAndMidi()
         await realAudioInput()
         await motion()
+        visualFinish()
         await navigation()
         pluginManager()
         hostedPlugins()

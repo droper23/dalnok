@@ -209,7 +209,10 @@ final class PianoRollView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
-        Theme.laneA.setFill(); bounds.fill()
+        if Theme.look.editors == .glass {
+            Prism.drawField(in: self, frosted: true)
+            Prism.liquidPane(self, bounds.insetBy(dx: 1, dy: 1), radius: 10)
+        } else { Theme.laneA.setFill(); bounds.fill() }
         guard let c = clip else { return }
         let tint = TrackTint(base: track?.color ?? Theme.accent)
         let g = grid

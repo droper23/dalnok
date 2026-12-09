@@ -225,6 +225,7 @@ final class EmptyStateView: NSView, NSTextFieldDelegate {
             stack.centerXAnchor.constraint(equalTo: centerXAnchor),
             stack.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -20),
         ])
+        Atelier.unifyFonts(in: self)
         entrance = [head, left, right]
         if Theme.activeStyle == .atelier { // the frontispiece's figure, bottom right
             let fig = DiapasonView()
@@ -369,6 +370,22 @@ final class EmptyStateView: NSView, NSTextFieldDelegate {
     override func draw(_ dirtyRect: NSRect) {
         let r = bounds.insetBy(dx: 28, dy: 28)
         if Theme.look.arrangement == .glass { Prism.drawField(in: self, frosted: false); Prism.liquidPane(self, r, radius: 18) }
+        if Theme.look.consoleMixer, let ctx = NSGraphicsContext.current?.cgContext {
+            let desk = bounds.insetBy(dx: 34, dy: 30)
+            let frame = CGPath(roundedRect: desk, cornerWidth: 13, cornerHeight: 13, transform: nil)
+            ctx.saveGState(); ctx.addPath(frame); ctx.clip()
+            Analog.walnut.setFill(); desk.fill()
+            let center = desk.insetBy(dx: 14, dy: 11)
+            let surface = CGPath(roundedRect: center, cornerWidth: 7, cornerHeight: 7, transform: nil)
+            ctx.addPath(surface); ctx.setFillColor(Analog.faceplate.cgColor); ctx.fillPath()
+            ctx.addPath(surface); ctx.setFillColor(Theme.hex(0x201C18, 0.4).cgColor); ctx.fillPath()
+            ctx.addPath(surface); ctx.setStrokeColor(NSColor.black.withAlphaComponent(0.7).cgColor); ctx.setLineWidth(2); ctx.strokePath()
+            ctx.setStrokeColor(NSColor.white.withAlphaComponent(0.1).cgColor); ctx.setLineWidth(0.8)
+            ctx.move(to: CGPoint(x: center.minX + 8, y: center.minY + 1)); ctx.addLine(to: CGPoint(x: center.maxX - 8, y: center.minY + 1)); ctx.strokePath()
+            ctx.restoreGState()
+            for p in [CGPoint(x: desk.minX + 7, y: desk.minY + 10), CGPoint(x: desk.maxX - 7, y: desk.minY + 10),
+                      CGPoint(x: desk.minX + 7, y: desk.maxY - 10), CGPoint(x: desk.maxX - 7, y: desk.maxY - 10)] { Analog.screw(ctx, at: p, radius: 2.8) }
+        }
         guard dropTargeted else { return }
         let path = NSBezierPath(roundedRect: r, xRadius: Theme.activeStyle == .atelier ? 0 : 12, yRadius: Theme.activeStyle == .atelier ? 0 : 12)
         Theme.controlTint.withAlphaComponent(0.06).setFill(); path.fill()

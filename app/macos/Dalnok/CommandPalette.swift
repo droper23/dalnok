@@ -135,12 +135,17 @@ final class CommandPalette: NSObject, NSTableViewDataSource, NSTableViewDelegate
         panel.appearance = Theme.appearance
         panel.onResignKey = { [weak self] in self?.close() }
 
-        let bg = NSView()
+        let bg: NSView
+        if Theme.look.mixer == .glass {
+            let glass = PrismBackdropView()
+            glass.panes = { [$0.insetBy(dx: 1, dy: 1)] }
+            bg = glass
+        } else { bg = NSView() }
         bg.wantsLayer = true
-        bg.layer?.backgroundColor = Theme.panelRaised.cgColor
+        bg.layer?.backgroundColor = (Theme.look.mixer == .glass ? NSColor.clear : Theme.panelRaised).cgColor
         let atelier = Theme.look.mixer == .instrument
         bg.layer?.cornerRadius = atelier ? 0 : 12 // Atelier: a ruled plate, square cornered
-        bg.layer?.borderWidth = atelier ? 1.2 : 1
+        bg.layer?.borderWidth = Theme.look.mixer == .glass ? 0 : atelier ? 1.2 : 1
         bg.layer?.borderColor = (atelier ? Theme.text : Theme.separator).cgColor
         if atelier { // the plate's inner fine rule (a view inset by Auto Layout: the plate has no size yet here)
             let inner = NSView()
@@ -181,6 +186,7 @@ final class CommandPalette: NSObject, NSTableViewDataSource, NSTableViewDelegate
         scroll.documentView = table
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
+        Atelier.installScrollers(in: scroll)
 
         let sep = NSBox()
         sep.boxType = .separator

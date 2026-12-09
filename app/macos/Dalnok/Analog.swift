@@ -217,6 +217,13 @@ enum Analog {
 @MainActor
 final class NeedleMeter: NSView {
     private var angle: Double = -1, velocity: Double = 0 // -1 = left stop, 1 = right stop
+    private(set) var levelVu: Double = -60
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        setAccessibilityElement(true); setAccessibilityRole(.levelIndicator)
+        setAccessibilityLabel("Analogue level")
+    }
+    required init?(coder: NSCoder) { fatalError() }
     private var last = CACurrentMediaTime(), peakUntil: Double = 0
     override var isFlipped: Bool { true }
 
@@ -227,6 +234,8 @@ final class NeedleMeter: NSView {
         let level = max(l, r)
         if level > 0.891 { peakUntil = now + 1 } // within 1 dB of full scale
         let vu = level > 0 ? 20 * log10(Double(level)) + 18 : -60 // 0 VU = -18 dBFS
+        levelVu = vu
+        setAccessibilityValue(String(format: "%.1f VU", vu))
         let target = Self.position(forVU: vu)
         if Motion.reduced { angle += (target - angle) * min(1, dt / 0.3 * 3) }
         else { // mass-spring: settles in about 300 ms with a slight overshoot, like a real movement
@@ -270,6 +279,13 @@ final class NeedleMeter: NSView {
             ctx.setLineWidth(vu == 0 ? 1.4 : 1)
             ctx.move(to: point(pos, radius)); ctx.addLine(to: point(pos, radius - (vu == 0 || vu == -20 || vu == 3 ? 7 : 4))); ctx.strokePath()
         }
+        let scaleFont: [NSAttributedString.Key: Any] = [.font: Theme.mono(5.5, .medium), .foregroundColor: ink]
+        for vu in [-20.0, -10, -5, 0, 3] {
+            let text = (vu > 0 ? "+3" : String(Int(vu))) as NSString
+            let at = point(Self.position(forVU: vu), radius + 6)
+            let size = text.size(withAttributes: scaleFont)
+            text.draw(at: CGPoint(x: at.x - size.width / 2, y: at.y - size.height / 2), withAttributes: scaleFont)
+        }
         ctx.setStrokeColor(red.cgColor); ctx.setLineWidth(2.5)
         ctx.addArc(center: pivot, radius: radius + 1.5, startAngle: CGFloat(Double.pi * 1.5 + Self.position(forVU: 0) * spread),
                    endAngle: CGFloat(Double.pi * 1.5 + spread), clockwise: false)
@@ -283,6 +299,35 @@ final class NeedleMeter: NSView {
         // Peak lamp.
         let lit = CACurrentMediaTime() < peakUntil
         Analog.led(ctx, in: CGRect(x: face.maxX - 9, y: face.minY + 3, width: 6, height: 6), color: Theme.recordOn, lit: lit)
+    }
+}
+
+/// Two independent peak-fed analogue movements, calibrated at −18 dBFS = 0 VU.
+/// Ballistic visual feedback, not an IEC RMS VU measurement; the digital loudness meter remains authoritative.
+@MainActor
+final class StereoNeedleMeter: NSView {
+    let left = NeedleMeter(), right = NeedleMeter()
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        addSubview(left); addSubview(right)
+        left.setAccessibilityLabel("Master left analogue level")
+        right.setAccessibilityLabel("Master right analogue level")
+        setAccessibilityElement(false)
+        toolTip = "Independent peak-fed analogue indicators. 0 VU = −18 dBFS. Use LUFS and true peak below for output targets."
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    override var isFlipped: Bool { true }
+    override func layout() {
+        super.layout()
+        let half = bounds.width / 2
+        left.frame = CGRect(x: 0, y: 12, width: half - 2, height: max(0, bounds.height - 12))
+        right.frame = CGRect(x: half + 2, y: 12, width: half - 2, height: max(0, bounds.height - 12))
+    }
+    func push(_ l: Float, _ r: Float) { left.push(l, l); right.push(r, r) }
+    override func draw(_ dirtyRect: NSRect) {
+        let attributes: [NSAttributedString.Key: Any] = [.font: Theme.mono(8, .medium), .foregroundColor: Theme.textDim]
+        ("LEFT" as NSString).draw(at: CGPoint(x: bounds.width * 0.25 - 10, y: 0), withAttributes: attributes)
+        ("RIGHT" as NSString).draw(at: CGPoint(x: bounds.width * 0.75 - 12, y: 0), withAttributes: attributes)
     }
 }
 

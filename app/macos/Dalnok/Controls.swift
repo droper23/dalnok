@@ -170,15 +170,35 @@ final class FaderControl: NSControl {
         }
         // Cap: in the channel's colour with a centre groove line (find a channel's fader by colour).
         let cap = CGRect(x: g.midX - 9, y: capY - 7, width: 18, height: 14)
-        ctx.setShadow(offset: CGSize(width: 0, height: 1.5), blur: 2.5, color: NSColor.black.withAlphaComponent(0.7).cgColor)
-        let capColor = colorCap ? (tracking ? tint.blended(withFraction: 0.25, of: .white) ?? tint : tint) : (tracking ? Theme.hex(0xF2F3F5) : Theme.hex(0xC9CCD2))
-        ctx.setFillColor(capColor.cgColor)
-        ctx.addPath(CGPath(roundedRect: cap, cornerWidth: 2, cornerHeight: 2, transform: nil)); ctx.fillPath()
-        ctx.setShadow(offset: .zero, blur: 0, color: nil)
-        ctx.setFillColor(Theme.ink(0.35).cgColor) // top bevel
-        ctx.fill(CGRect(x: cap.minX + 1, y: cap.minY + 1, width: cap.width - 2, height: 1))
-        ctx.setFillColor(NSColor.black.withAlphaComponent(0.75).cgColor)
-        ctx.fill(CGRect(x: cap.minX + 2, y: capY - 0.75, width: cap.width - 4, height: 1.5))
+        if Theme.look.hardwareControls {
+            let metal = cap.insetBy(dx: -2, dy: -1)
+            let shape = CGPath(roundedRect: metal, cornerWidth: 2.5, cornerHeight: 2.5, transform: nil)
+            ctx.saveGState()
+            ctx.setShadow(offset: CGSize(width: 0, height: 2), blur: 3, color: NSColor.black.withAlphaComponent(0.8).cgColor)
+            ctx.addPath(shape); ctx.setFillColor(NSColor(white: 0.55, alpha: 1).cgColor); ctx.fillPath()
+            ctx.setShadow(offset: .zero, blur: 0, color: nil); ctx.addPath(shape); ctx.clip()
+            let colors = [Theme.hex(0xF0EEE8).cgColor, Theme.hex(0x9B9D99).cgColor,
+                          Theme.hex(0xD8DAD4).cgColor, Theme.hex(0x777C7A).cgColor] as CFArray
+            if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 0.38, 0.6, 1]) {
+                ctx.drawLinearGradient(gradient, start: CGPoint(x: metal.minX, y: metal.minY), end: CGPoint(x: metal.minX, y: metal.maxY), options: [])
+            }
+            ctx.setFillColor(NSColor.black.withAlphaComponent(0.24).cgColor)
+            for dy: CGFloat in [-4, 4] { ctx.fill(CGRect(x: metal.minX + 3, y: capY + dy, width: metal.width - 6, height: 0.7)) }
+            ctx.setFillColor(Theme.hex(0x171A19).cgColor); ctx.fill(CGRect(x: metal.minX + 2, y: capY - 1, width: metal.width - 4, height: 2))
+            ctx.setFillColor(tint.cgColor); ctx.fill(CGRect(x: metal.minX + 4, y: capY - 0.5, width: metal.width - 8, height: 1))
+            ctx.restoreGState()
+            ctx.addPath(shape); ctx.setStrokeColor(NSColor.white.withAlphaComponent(0.4).cgColor); ctx.setLineWidth(0.6); ctx.strokePath()
+        } else {
+            ctx.setShadow(offset: CGSize(width: 0, height: 1.5), blur: 2.5, color: NSColor.black.withAlphaComponent(0.7).cgColor)
+            let capColor = colorCap ? (tracking ? tint.blended(withFraction: 0.25, of: .white) ?? tint : tint) : (tracking ? Theme.hex(0xF2F3F5) : Theme.hex(0xC9CCD2))
+            ctx.setFillColor(capColor.cgColor)
+            ctx.addPath(CGPath(roundedRect: cap, cornerWidth: 2, cornerHeight: 2, transform: nil)); ctx.fillPath()
+            ctx.setShadow(offset: .zero, blur: 0, color: nil)
+            ctx.setFillColor(Theme.ink(0.35).cgColor) // top bevel
+            ctx.fill(CGRect(x: cap.minX + 1, y: cap.minY + 1, width: cap.width - 2, height: 1))
+            ctx.setFillColor(NSColor.black.withAlphaComponent(0.75).cgColor)
+            ctx.fill(CGRect(x: cap.minX + 2, y: capY - 0.75, width: cap.width - 4, height: 1.5))
+        }
         if window?.firstResponder === self {
             ctx.setStrokeColor(NSColor.keyboardFocusIndicatorColor.cgColor); ctx.setLineWidth(1)
             ctx.stroke(cap.insetBy(dx: -1.5, dy: -1.5))
@@ -352,6 +372,7 @@ class RotaryKnob: NSControl {
     private let ringCase = CAShapeLayer()
     static let revealScale: CGFloat = 0.68
     var faceScale: CGFloat { face.affineTransform().a } // for tests
+    var valueArcOpacity: Float { haloValue.opacity }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -478,6 +499,7 @@ class RotaryKnob: NSControl {
         if Theme.look.hardwareControls { face.contents = Self.capImage(diameter: faceR * 2, hover: hovering || tracking) }
         if Theme.look.controls == .drafted {
             // The face rests at 0.7 of its radius; the skirt is drawn for exactly that size.
+            face.contents = Atelier.turnedCap(size: bounds.size, radius: faceR)
             skirt.frame = bounds
             skirt.contentsScale = 2
             skirt.contents = Atelier.turnedSkirt(size: bounds.size, radius: faceR * 0.7)
@@ -532,6 +554,20 @@ class RotaryKnob: NSControl {
             haloTrack.opacity = 1
             haloValue.opacity = on ? 1 : 0.8
             haloValue.shadowRadius = on ? 5 : 3
+            CATransaction.commit()
+            return
+        }
+        if Theme.look.controls == .flat {
+            // Digital dials keep their setting visible at rest; live level feedback temporarily takes the ring.
+            let p = on ? CGFloat(releaseProgress ?? 0) : 1
+            CATransaction.begin()
+            CATransaction.setDisableActions(!animated || releaseProgress != nil)
+            CATransaction.setAnimationDuration(Motion.standard)
+            face.setAffineTransform(CGAffineTransform(scaleX: Self.revealScale + (0.78 - Self.revealScale) * p,
+                                                     y: Self.revealScale + (0.78 - Self.revealScale) * p))
+            haloTrack.opacity = 0.65
+            haloValue.opacity = Float(1 - 0.28 * p)
+            haloValue.shadowOpacity = on ? 0.25 : 0
             CATransaction.commit()
             return
         }
@@ -808,6 +844,7 @@ final class ToggleChip: NSControl {
     var onToggle: ((Bool) -> Void)?
     private var pressed = false { didSet { applyState(animated: true) } }
     private var hovering = false { didSet { applyState(animated: true) } }
+    private let capSheen = CAGradientLayer()
     private let face = CALayer(), glow = CALayer(), label = CATextLayer()
     /// Atelier: the chip's outline drawn by hand (a box, or a loop for record), and a rough edge for its fill.
     private let sketch = CAShapeLayer(), fillEdge = CAShapeLayer()
@@ -840,6 +877,11 @@ final class ToggleChip: NSControl {
         face.addSublayer(label)
         if Theme.look.hardwareControls {
             // A lit-cap lamp button: the whole cap glows in its colour (the state reads from across the room).
+            capSheen.colors = [NSColor.white.withAlphaComponent(0.24).cgColor, NSColor.white.withAlphaComponent(0.015).cgColor,
+                               NSColor.black.withAlphaComponent(0.28).cgColor]
+            capSheen.locations = [0, 0.45, 1]; capSheen.cornerRadius = 3.5
+            capSheen.startPoint = CGPoint(x: 0.5, y: 0); capSheen.endPoint = CGPoint(x: 0.5, y: 1)
+            face.insertSublayer(capSheen, at: 0)
             glow.cornerRadius = 4
             glow.shadowRadius = 7
             label.font = Theme.ui(10.5, .heavy)
@@ -870,6 +912,7 @@ final class ToggleChip: NSControl {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         face.bounds = bounds
+        capSheen.frame = bounds.insetBy(dx: 1, dy: 1)
         face.position = CGPoint(x: bounds.midX, y: bounds.midY)
         // Explicit shadow shapes: without them every chip's shadow is a blur of its rendered content (an offscreen
         // pass per chip; hundreds in a large project, and seconds in window captures).
@@ -1002,10 +1045,9 @@ final class IconButton: NSButton {
     override func mouseEntered(with event: NSEvent) { hovering = true; Motion.layers(Motion.quick) { restyle() } }
     override func mouseExited(with event: NSEvent) { hovering = false; Motion.layers(Motion.standard) { restyle() } }
     override func mouseDown(with event: NSEvent) {
-        Motion.centerAnchor(layer)
-        Motion.layers(Motion.quick) { layer?.transform = CATransform3DMakeScale(0.9, 0.9, 1) }
+        Motion.press(self, down: true)
         super.mouseDown(with: event) // runs the tracking loop and the action
-        Motion.layers(Motion.standard) { layer?.transform = CATransform3DIdentity }
+        Motion.press(self, down: false)
     }
 }
 

@@ -5,6 +5,64 @@ import AVFoundation
 import DalnokEngine
 
 extension SelfTest {
+    /// Exercise the shared view animations on a real backing layer. These controls can be
+    /// tested even when the matrix is running behind another application.
+    private func controlMotion() async {
+        guard let host = w.window?.contentView else { return check(false, "a window for control motion") }
+        let view = NSView(frame: NSRect(x: 2, y: 2, width: 32, height: 24))
+        host.addSubview(view)
+        defer { view.removeFromSuperview() }
+        view.wantsLayer = true
+        guard let layer = view.layer else { return check(false, "a backing layer for control motion") }
+        let frame = layer.frame
+        Motion.press(view, down: true)
+        let down = layer.animation(forKey: "press") as? CABasicAnimation
+        check(down != nil && (0.90..<1).contains(layer.transform.m11) &&
+              abs(layer.position.x - frame.midX) < 0.01 && abs(layer.position.y - frame.midY) < 0.01,
+              "a toolbar press seats around its center without moving the control")
+        // If this window is covered there may be no intermediate presentation frame.
+        // The model still has the correct depth and the next action can reverse it.
+        let seen = (layer.presentation() ?? layer).transform.m11
+        Motion.press(view, down: false)
+        let release = layer.animation(forKey: "press") as? CABasicAnimation
+        let from = (release?.fromValue as? NSNumber)?.doubleValue ?? 1
+        check(abs(from - seen) < 0.025 && CATransform3DIsIdentity(layer.transform),
+              "an interrupted press releases from its visible size to its resting size")
+        Motion.press(view, down: true)
+        Motion.override = false
+        Motion.press(view, down: false)
+        check(layer.animation(forKey: "press") == nil && CATransform3DIsIdentity(layer.transform),
+              "Reduce Motion clears a held button's travel on release")
+        Motion.override = true
+        Motion.pageIn(view)
+        let page = layer.animation(forKey: "pageIn") as? CAAnimationGroup
+        let parts = page?.animations as? [CABasicAnimation]
+        let opacity = parts?.first { $0.keyPath == "opacity" }
+        let travel = parts?.first { $0.keyPath == "transform" }
+        check(opacity != nil && (Theme.look.motion == .lamp ? travel == nil : (opacity?.duration ?? 1) < (travel?.duration ?? 0)),
+              "the arriving page reads before travel finishes, with a pure lamp fade on the analog console")
+        view.isHidden = true
+        Motion.pageIn(view)
+        var steps: [Double] = [], landed = 0
+        let driver = Motion.drive(view, { steps.append($0) }, completion: { landed += 1 })
+        check(layer.animation(forKey: "pageIn") == nil && !driver.running && steps == [1] && landed == 1,
+              "hidden controls skip page travel and complete their display-linked motion exactly once")
+        view.isHidden = false
+        steps.removeAll()
+        let interrupted = Motion.drive(view, duration: 0.06, { steps.append($0) }, completion: { landed += 1 })
+        interrupted.cancel()
+        let replacement = Motion.drive(view, duration: 0.12, { _ in }, completion: { landed += 1 })
+        let finished = await waitUntil { !replacement.running }
+        check(finished && !interrupted.running && steps.isEmpty && landed == 2,
+              "replacing a display-linked move cancels its old frame and deadline callbacks")
+        let spring = Motion.Curve.spring
+        let epsilon = 0.00001
+        check(abs(spring(0)) < 1e-9 && abs(spring(1) - 1) < 1e-9 &&
+              abs(spring(epsilon)) / epsilon < 0.001 && abs(1 - spring(1 - epsilon)) / epsilon < 0.001 &&
+              (1.02...1.04).contains(spring(0.5)) && spring(0.75) < spring(0.5),
+              "launcher spring starts at rest, overshoots by about three percent and lands at rest")
+    }
+
     /// Animations run when motion is allowed and are skipped with Reduce Motion.
     func motion() async {
         let e = s.engine
@@ -46,6 +104,7 @@ extension SelfTest {
         } else { check(false, "a track with clips for the per-track refresh check") }
         Motion.override = true
         defer { Motion.override = false }
+        await controlMotion()
         // FL-style clip motion (ClipMotion.swift): a dragged clip lifts off the lane and follows the pointer while a
         // ghost shows where it lands; dropped, it settles onto that place. New clips pop in, deleted ones poof.
         if let c = s.tracks.first(where: { !$0.clips.isEmpty })?.clips.first, let p = w.timeline.windowPoint(ofClip: c.id, zone: "body") {
@@ -122,6 +181,12 @@ extension SelfTest {
         // Recording indicators pulse.
         w.transport.setRecording(true)
         check(w.transport.recordButton.layer?.animation(forKey: "pulse") != nil, "record button pulses while recording")
+        Motion.override = false
+        check(w.transport.recordButton.layer?.animation(forKey: "pulse") == nil && w.transport.recordButton.accessibilityValue() as? String == "recording",
+              "enabling Reduce Motion steadies an active recording indicator")
+        Motion.override = true
+        check(w.transport.recordButton.layer?.animation(forKey: "pulse") != nil && w.transport.recordButton.accessibilityValue() as? String == "recording",
+              "allowing motion restores the active indicator without restarting the take")
         w.transport.setRecording(false)
         check(w.transport.recordButton.layer?.animation(forKey: "pulse") == nil, "pulse stops when recording stops")
         if (Theme.activeStyle == .warmAnalog), let content = w.window?.contentView {

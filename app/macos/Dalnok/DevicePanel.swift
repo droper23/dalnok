@@ -11,7 +11,8 @@ import DalnokEngine
 final class DevicePanel: NSView, KeyOwner {
     /// The panel's least height (Warm Analog: upright stomp boxes; Graphite: two rows of faceplate controls), and the
     /// height the owner dragged it to above that (its top edge resizes it in every theme; remembered).
-    static var baseHeight: CGFloat { Theme.look.pedalboard ? 268 : 226 }
+    static let toolbarHeight: CGFloat = 28
+    static var baseHeight: CGFloat { (Theme.look.pedalboard ? 268 : 226) + toolbarHeight }
     static let extraRange: ClosedRange<CGFloat> = 0...320
     static var extra: CGFloat {
         get { min(max(CGFloat(UserDefaults.standard.double(forKey: "devicePanelExtra")), extraRange.lowerBound), extraRange.upperBound) }
@@ -19,7 +20,7 @@ final class DevicePanel: NSView, KeyOwner {
     }
     static var height: CGFloat { baseHeight + extra }
     /// A unit's height: 8 pt above it, and a 14 pt gutter below so the horizontal scroll bar never sits on a plate (C6).
-    static var unitHeight: CGFloat { height - 22 }
+    static var unitHeight: CGFloat { height - 22 - toolbarHeight }
     /// The top edge: drag to resize (reports the wanted height while dragging, and the end of the drag).
     let resizeEdge = HeightResizeEdge()
     private var addTileHeight: NSLayoutConstraint?
@@ -134,6 +135,7 @@ final class DevicePanel: NSView, KeyOwner {
         doc.translatesAutoresizingMaskIntoConstraints = false
         scroll.documentView = doc
         scroll.hasHorizontalScroller = true
+        Atelier.installScrollers(in: scroll)
         scroll.drawsBackground = false
         scroll.autohidesScrollers = true
         emptyCard.wantsLayer = true
@@ -162,13 +164,13 @@ final class DevicePanel: NSView, KeyOwner {
         for v in [emptyTitle, empty, addButton] as [NSView] { v.translatesAutoresizingMaskIntoConstraints = false; emptyCard.addSubview(v) }
         NSLayoutConstraint.activate([
             scroll.leadingAnchor.constraint(equalTo: leadingAnchor), scroll.trailingAnchor.constraint(equalTo: trailingAnchor),
-            scroll.topAnchor.constraint(equalTo: topAnchor, constant: 1), scroll.bottomAnchor.constraint(equalTo: bottomAnchor),
+            scroll.topAnchor.constraint(equalTo: topAnchor, constant: Self.toolbarHeight + 1), scroll.bottomAnchor.constraint(equalTo: bottomAnchor),
             stack.leadingAnchor.constraint(equalTo: doc.leadingAnchor), stack.topAnchor.constraint(equalTo: doc.topAnchor),
             doc.heightAnchor.constraint(equalTo: scroll.contentView.heightAnchor),
             doc.widthAnchor.constraint(greaterThanOrEqualTo: stack.widthAnchor),
             doc.widthAnchor.constraint(greaterThanOrEqualTo: scroll.contentView.widthAnchor),
             emptyCard.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.look.pedalboard ? 64 : 12),
-            emptyCard.centerYAnchor.constraint(equalTo: centerYAnchor),
+            emptyCard.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -Self.toolbarHeight / 2),
             emptyCard.widthAnchor.constraint(equalToConstant: 560), emptyCard.heightAnchor.constraint(equalToConstant: schematic ? 150 : 132),
             emptyTitle.leadingAnchor.constraint(equalTo: emptyCard.leadingAnchor, constant: schematic ? 20 : 16),
             emptyTitle.topAnchor.constraint(equalTo: emptyCard.topAnchor, constant: schematic ? 18 : 14),
@@ -192,9 +194,18 @@ final class DevicePanel: NSView, KeyOwner {
         if Theme.look.pedalboard, let ctx = NSGraphicsContext.current?.cgContext { PedalDraw.board(ctx, bounds) } // a pedalboard
         else if Theme.look.devices == .cards { Prism.drawField(in: self, frosted: false); Prism.liquidPane(self, bounds.insetBy(dx: 4, dy: 4), radius: 16) }
         else { Theme.panel.setFill(); bounds.fill() }
+        if let ctx = NSGraphicsContext.current?.cgContext, bounds.height >= Self.toolbarHeight {
+            let bar = CGRect(x: 0, y: bounds.maxY - Self.toolbarHeight, width: bounds.width, height: Self.toolbarHeight)
+            if Theme.look.devices != .cards {
+                (Theme.look.pedalboard ? Analog.faceplate : Theme.panelRaised).setFill(); bar.fill()
+            }
+            ctx.setFillColor(Theme.separator.cgColor); ctx.fill(CGRect(x: 0, y: bar.minY, width: bar.width, height: 0.5))
+            ("DEVICE CHAIN" as NSString).draw(at: CGPoint(x: 12, y: bar.midY - 5.5),
+                withAttributes: [.font: Theme.ui(9, .semibold), .foregroundColor: Theme.textDim])
+        }
         if let ctx = NSGraphicsContext.current?.cgContext, !devices.isEmpty {
             // The signal path behind the units, left to right: a beam of light (Prism) or a schematic line (Atelier).
-            let y = bounds.midY.rounded() + 0.5
+            let y = ((bounds.height - Self.toolbarHeight) / 2).rounded() + 0.5
             switch Theme.look.devices {
             case .cards:
                 ctx.saveGState(); ctx.clip(to: CGRect(x: 0, y: y - 0.75, width: bounds.width, height: 1.5))

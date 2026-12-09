@@ -132,7 +132,10 @@ enum FaceplateDisplay {
         case .schematic: return rect.insetBy(dx: 4, dy: 4) // the plot's frame is drawn after the ink pass
         case .cards: // no well: the screen is drawn straight onto the card's glass (FaceplateScreen.drawOnGlass)
             return rect.insetBy(dx: 4, dy: 4)
-        case .rack, .pedalboard: break
+        case .rack:
+            Graphite.well(ctx, rect, radius: radius)
+            return rect.insetBy(dx: 4, dy: 4)
+        case .pedalboard: break
         }
         let outer = CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
         ctx.saveGState()
@@ -152,7 +155,7 @@ enum FaceplateDisplay {
 
     /// Glass over a window: a soft diagonal glare and an inner shadow at the top edge.
     static func glass(_ ctx: CGContext, _ window: CGRect, radius: CGFloat) {
-        if Theme.look.devices == .schematic || Theme.look.devices == .cards { return }
+        if Theme.look.devices == .schematic || Theme.look.devices == .cards || Theme.look.devices == .rack { return }
         let path = CGPath(roundedRect: window, cornerWidth: radius, cornerHeight: radius, transform: nil)
         ctx.saveGState()
         ctx.addPath(path); ctx.clip()
@@ -269,7 +272,7 @@ class FaceplateScreen: NSView {
             Self.inkOnPaper(ctx, bounds.insetBy(dx: 4, dy: 4), invert: !lightFace)
             return
         }
-        if Theme.look.devices == .cards { return } // glass doesn't gather dust
+        if Theme.look.devices == .cards || Theme.look.devices == .rack { return } // optical/digital surfaces stay clear
         FaceplateDisplay.wear(ctx, bounds.insetBy(dx: 4, dy: 4), radius: 3, seed: seed, amount: Faceplate.wear, lightFace: lightFace)
     }
 
@@ -500,6 +503,11 @@ final class MovingCoilMeter: FaceplateScreen {
     private var makeup: Double = 0, makeupSeen = false
     private(set) var reductionDb: Double = 0
     private(set) var levelVu: Double = -20
+    private(set) var outputDb: Double = -.infinity
+    var telemetryValueText: String {
+        let db = mode == .gainReduction ? reductionDb : outputDb
+        return db.isFinite ? String(format: "%.1f", db) : "−∞"
+    }
     override var drawsOwnOffState: Bool { true }
     override var lightFace: Bool { true }
     override var drawsOnGlass: Bool { true }
@@ -524,6 +532,7 @@ final class MovingCoilMeter: FaceplateScreen {
     /// Gain-reduction mode: the plug-in's reported reduction (dB, positive), else input/output RMS (linear).
     /// Atelier's seismograph: the last levels in (dBFS RMS) and the reduction applied, oldest first.
     private(set) var traceHistory: [(input: Double, reduction: Double)] = []
+    private var outputHistory: [Double] = []
     func update(reported: Double?, inRms: Float, outRms: Float) {
         defer {
             traceHistory.append((inRms > 0 ? 20 * log10(Double(inRms)) : -120, reductionDb))
@@ -545,9 +554,12 @@ final class MovingCoilMeter: FaceplateScreen {
     }
     /// Output mode: the signal's RMS (linear, full scale = 1); 0 VU reads −18 dBFS RMS.
     func update(rms: Float) {
-        levelVu = rms > 0 ? 20 * log10(Double(rms)) + 18 : -60
+        outputDb = rms > 0 ? 20 * log10(Double(rms)) : -.infinity
+        levelVu = outputDb.isFinite ? outputDb + 18 : -60
+        outputHistory.append(outputDb.isFinite ? outputDb : -120)
+        if outputHistory.count > 160 { outputHistory.removeFirst(outputHistory.count - 160) }
         target = rms > 0 ? Self.position(levelVu) : 0
-        setAccessibilityValue(String(format: "%.1f VU", levelVu))
+        setAccessibilityValue(outputDb.isFinite ? String(format: "%.1f VU", levelVu) : "Silence")
         step()
     }
 
@@ -568,6 +580,7 @@ final class MovingCoilMeter: FaceplateScreen {
     override func drawScreen(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         if Theme.look.devices == .cards { drawGlass(ctx); return }
+        if Theme.look.devices == .rack { drawTelemetry(ctx); return }
         let window = FaceplateDisplay.bezel(ctx, bounds, radius: 6)
         let faceR: CGFloat = 3
         let facePath = CGPath(roundedRect: window, cornerWidth: faceR, cornerHeight: faceR, transform: nil)
@@ -693,6 +706,42 @@ final class MovingCoilMeter: FaceplateScreen {
 extension MovingCoilMeter {
     /// Prism: the meter etched into the card's glass. No paper and no bridge: a fine printed scale, a red zone that
     /// glows, and a needle of light that pivots on a small glass bead. Same scale geometry as the paper meter.
+    /// Graphite: the same measured reduction and RMS level, shown as a precise digital instrument.
+    private func drawTelemetry(_ ctx: CGContext) {
+        Graphite.well(ctx, bounds, radius: 5)
+        let r = bounds.insetBy(dx: 12, dy: 10)
+        guard r.width > 30, r.height > 40 else { return }
+        let reduction = mode == .gainReduction
+        Graphite.text(reduction ? "GAIN REDUCTION" : "OUTPUT LEVEL", in: CGRect(x: r.minX, y: r.minY, width: r.width, height: 12),
+                      size: 8.5, color: Theme.textDim)
+        let shown = light > 0.01 ? telemetryValueText : "—"
+        Graphite.text(shown, in: CGRect(x: r.minX, y: r.minY + 18, width: r.width - 25, height: 28),
+                      size: min(24, r.width * 0.18), color: light > 0.01 ? Theme.text : Theme.textFaint)
+        Graphite.text(reduction ? "dB" : "dBFS", in: CGRect(x: r.maxX - 32, y: r.minY + 30, width: 32, height: 12), size: 8, color: Theme.textDim, align: .right)
+        let plot = CGRect(x: r.minX, y: r.minY + 53, width: r.width - 22, height: max(12, r.height - 70))
+        ctx.saveGState(); ctx.clip(to: plot)
+        ctx.setStrokeColor(Theme.text.withAlphaComponent(0.10).cgColor); ctx.setLineWidth(0.5)
+        for n in 0...4 {
+            let y = plot.minY + CGFloat(n) * plot.height / 4
+            ctx.move(to: CGPoint(x: plot.minX, y: y)); ctx.addLine(to: CGPoint(x: plot.maxX, y: y))
+        }
+        ctx.strokePath()
+        let path = CGMutablePath()
+        let count = reduction ? traceHistory.count : outputHistory.count
+        for i in 0..<count {
+            let v = reduction ? min(24, max(0, traceHistory[i].reduction)) / 24 : min(1, max(0, (outputHistory[i] + 60) / 60))
+            let point = CGPoint(x: plot.minX + CGFloat(i) / CGFloat(max(1, count - 1)) * plot.width,
+                                y: reduction ? plot.minY + v * plot.height : plot.maxY - v * plot.height)
+            if i == 0 { path.move(to: point) } else { path.addLine(to: point) }
+        }
+        ctx.addPath(path); ctx.setStrokeColor(Graphite.signal.withAlphaComponent(max(0.25, light)).cgColor)
+        ctx.setLineWidth(1.25); ctx.strokePath(); ctx.restoreGState()
+        Graphite.text("0", in: CGRect(x: plot.maxX + 3, y: plot.minY - 3, width: 19, height: 10), size: 7.5, color: Theme.textDim, align: .right)
+        Graphite.text(reduction ? "24" : "−60", in: CGRect(x: plot.maxX + 1, y: plot.maxY - 8, width: 21, height: 10), size: 7.5, color: Theme.textDim, align: .right)
+        Graphite.text("RECENT HISTORY", in: CGRect(x: r.minX, y: r.maxY - 10, width: r.width, height: 11),
+                      size: 7.5, color: Theme.textDim, align: .left)
+    }
+
     fileprivate func drawGlass(_ ctx: CGContext) {
         let window = bounds.insetBy(dx: 4, dy: 4)
         let lit = poweredOff ? 0.3 : max(0.3, light)

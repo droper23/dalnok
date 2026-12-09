@@ -133,6 +133,7 @@ final class SelfTest {
         case "panels": await sidePanels(); return finish()
         case "plugins": devicePanel(); return finish()
         case "guitar": guitarPlugins(); return finish()
+        case "visual": visualFinish(); await motion(); return finish()
         default: break
         }
         check(s.tracks.count == files.count, "import \(files.count) files -> \(s.tracks.count) tracks")
@@ -282,6 +283,10 @@ final class SelfTest {
             if Theme.look.controls == .glass || Theme.look.controls == .drafted {
                 // Glass and drafted dials never cover their ring: the face stays put while the ring falls.
                 check(abs(midScale - 0.7) < 0.001 && abs(loud.faceScale - 0.7) < 0.001, String(format: "dial face stays clear of the ring (%.3f, end %.3f)", midScale, loud.faceScale))
+            } else if Theme.look.controls == .flat {
+                check(abs(midScale - 0.73) < 0.001 && abs(loud.faceScale - 0.78) < 0.001 && abs(quiet.faceScale - 0.78) < 0.001,
+                      "digital dial returns to its compact resting face as live feedback falls")
+                check(loud.valueArcOpacity >= 0.7 && quiet.valueArcOpacity >= 0.7, "Graphite parameter arcs stay readable at rest")
             } else if !(Theme.activeStyle == .warmAnalog) {
                 check(abs(midScale - expected) < 0.001 && abs(loud.faceScale - 1) < 1e-9 && abs(quiet.faceScale - 1) < 1e-9,
                       String(format: "dial face grows back in step with the falling ring (half-way %.3f, expected %.3f; end %.3f)", midScale, expected, loud.faceScale))

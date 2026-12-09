@@ -199,9 +199,22 @@ final class PluginManagerController: NSWindowController, NSTableViewDataSource, 
         split.alignment = .top
         sideScroll.heightAnchor.constraint(equalTo: split.heightAnchor).isActive = true
         right.heightAnchor.constraint(equalTo: split.heightAnchor).isActive = true
-        let content = NSView()
+        let content: NSView
+        if Theme.look.mixer == .glass {
+            let glass = PrismBackdropView()
+            glass.panes = { b in [CGRect(x: 6, y: 6, width: 228, height: b.height - 12),
+                                  CGRect(x: 240, y: 6, width: max(0, b.width - 246), height: b.height - 12)] }
+            content = glass
+            table.usesAlternatingRowBackgroundColors = false
+            Prism.installScrollers(in: scroll); Prism.installScrollers(in: sideScroll)
+            for column in table.tableColumns {
+                let cell = PrismHeaderCell(textCell: column.title)
+                cell.font = Theme.ui(11, .semibold); cell.textColor = Theme.textDim
+                column.headerCell = cell
+            }
+        } else { content = NSView() }
         content.wantsLayer = true
-        content.layer?.backgroundColor = Theme.panel.cgColor
+        content.layer?.backgroundColor = (Theme.look.mixer == .glass ? NSColor.clear : Theme.panel).cgColor
         split.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(split)
         NSLayoutConstraint.activate([
@@ -514,7 +527,7 @@ final class PluginManagerController: NSWindowController, NSTableViewDataSource, 
             // Built-in plug-ins are part of Dalnok: nothing to scan (the audit: "Not scanned" read as a problem).
             let builtIn = p.format == "DALNOK"
             text = builtIn ? "Built in" : p.status == "ok" ? "Installed" : p.status == "not scanned" ? "Not scanned" : "Failed: \(p.status)" + (p.error.isEmpty ? "" : " — \(p.error)")
-            color = builtIn || p.status == "ok" ? Theme.hex(0x5FB39B) : p.status == "not scanned" ? Theme.textFaint : Theme.clipRed
+            color = builtIn || p.status == "ok" ? (Theme.activeStyle == .atelier || Theme.isLight ? Theme.textDim : Theme.hex(0x5FB39B)) : p.status == "not scanned" ? Theme.textFaint : Theme.clipRed
         default: text = p.name + (p.version.isEmpty ? "" : "  \(p.version)")
         }
         let l = NSTextField(labelWithString: text)

@@ -981,6 +981,9 @@ extension SelfTest {
         // The panel's top edge resizes it (every theme): taller units, remembered, and back.
         if let comp = try? s.addPlugin(track, path: "dalnok:compressor") {
             panel.rebuild(); w.window?.contentView?.layoutSubtreeIfNeeded()
+            let switchFrame = panel.convert(w.bottomTabs.bounds, from: w.bottomTabs)
+            check(panel.devices.allSatisfy { !panel.convert($0.bounds, from: $0).intersects(switchFrame) },
+                  "Clip and Devices switch has its own toolbar and never covers a plug-in control")
             // The Inspector marks the plug-ins in view in the device panel (its list, and Atelier's Fig. 3), and the one clicked.
             w.inspector.track = track; w.inspector.reload()
             if let unit = panel.devices.first(where: { $0.slot == comp }) { unit.scrollToVisible(unit.bounds) }

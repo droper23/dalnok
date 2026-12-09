@@ -15,7 +15,25 @@ final class SketchBorderLayer: CAShapeLayer {
     func rebuild() {
         let r = bounds.insetBy(dx: 0.5, dy: 0.5)
         guard r.width > 2, r.height > 2 else { path = nil; return }
-        path = Atelier.boxPath(r, seed: seed, overshoot: overshoot)
+        guard overshoot >= 3, r.height >= 40, r.width >= 90 else {
+            path = Atelier.boxPath(r, seed: seed, overshoot: overshoot)
+            return
+        }
+        // Clipped corners and a second cut at each end of the long rules frame the large project cards.
+        // Small insert keys use a single rule so their titles have room.
+        let p = CGMutablePath(), cut: CGFloat = 4
+        p.addLines(between: [CGPoint(x: r.minX + cut, y: r.minY), CGPoint(x: r.maxX - cut, y: r.minY),
+                             CGPoint(x: r.maxX, y: r.minY + cut), CGPoint(x: r.maxX, y: r.maxY - cut),
+                             CGPoint(x: r.maxX - cut, y: r.maxY), CGPoint(x: r.minX + cut, y: r.maxY),
+                             CGPoint(x: r.minX, y: r.maxY - cut), CGPoint(x: r.minX, y: r.minY + cut)])
+        p.closeSubpath()
+        for y in [r.minY + 3, r.maxY - 3] {
+            p.move(to: CGPoint(x: r.minX + 6, y: y))
+            p.addLine(to: CGPoint(x: r.minX + 21, y: y))
+            p.move(to: CGPoint(x: r.maxX - 21, y: y))
+            p.addLine(to: CGPoint(x: r.maxX - 6, y: y))
+        }
+        path = p
     }
     /// Puts one on `host` (replacing any earlier one) and returns it.
     @MainActor @discardableResult
@@ -201,13 +219,29 @@ enum Atelier {
         guard let c = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
                                 space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         let sepia = light ? CGColor(red: 0.42, green: 0.30, blue: 0.16, alpha: 1) : CGColor(red: 0.90, green: 0.80, blue: 0.56, alpha: 1)
-        let mottle = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [sepia.copy(alpha: light ? 0.04 : 0.025)!, sepia.copy(alpha: 0)!] as CFArray, locations: [0, 1])!
+        let mottle = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [sepia.copy(alpha: light ? 0.019 : 0.012)!, sepia.copy(alpha: 0)!] as CFArray, locations: [0, 1])!
         for k in 0..<22 { // broad soft blots, wrapped so the tile is seamless
             let x = hash(20_000 + k) * Double(size), y = hash(21_000 + k) * Double(size), r = 30 + hash(22_000 + k) * 90
             for ox in [-size, 0, size] { for oy in [-size, 0, size] {
                 let p = CGPoint(x: x + Double(ox), y: y + Double(oy))
                 c.drawRadialGradient(mottle, startCenter: p, startRadius: 0, endCenter: p, endRadius: r, options: [])
             } }
+        }
+        // Laid paper retains faint impressions of the wire screen. Keep them finer and quieter than
+        // the arrangement grid; the wider chain wires cross the short laid lines at right angles.
+        for y in stride(from: 0, to: size, by: 8) {
+            c.setStrokeColor(sepia.copy(alpha: light ? 0.038 : 0.022)!)
+            c.setLineWidth(0.6)
+            c.move(to: CGPoint(x: 0, y: CGFloat(y) + 0.5))
+            c.addLine(to: CGPoint(x: CGFloat(size), y: CGFloat(y) + 0.5))
+            c.strokePath()
+        }
+        for x in stride(from: 35, to: size, by: 128) {
+            c.setStrokeColor(sepia.copy(alpha: light ? 0.032 : 0.018)!)
+            c.setLineWidth(1.1)
+            c.move(to: CGPoint(x: CGFloat(x) + 0.5, y: 0))
+            c.addLine(to: CGPoint(x: CGFloat(x) + 0.5, y: CGFloat(size)))
+            c.strokePath()
         }
         for k in 0..<4_200 { // tooth
             let x = hash(k * 2) * Double(size), y = hash(k * 2 + 1) * Double(size), a = 0.02 + hash(k * 5) * 0.035
@@ -225,8 +259,8 @@ enum Atelier {
             c.strokePath()
         }
         for k in 0..<5 where light { // foxing
-            let x = hash(30_000 + k) * Double(size), y = hash(31_000 + k) * Double(size), r = 2 + hash(32_000 + k) * 4
-            c.setFillColor(CGColor(red: 0.55, green: 0.33, blue: 0.15, alpha: 0.06))
+            let x = hash(30_000 + k) * Double(size), y = hash(31_000 + k) * Double(size), r = 1 + hash(32_000 + k) * 1.8
+            c.setFillColor(CGColor(red: 0.55, green: 0.33, blue: 0.15, alpha: 0.045))
             c.fillEllipse(in: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r * 0.8))
         }
         return c.makeImage()
@@ -236,7 +270,7 @@ enum Atelier {
 
     /// A graduated scale (meters, faders), lettered in the serif.
     static func scale(_ ctx: CGContext, x: CGFloat, marks: [(y: CGFloat, label: String?, major: Bool)], left: Bool, font: NSFont) {
-        let attrs: [NSAttributedString.Key: Any] = [.font: Theme.title(font.pointSize, .regular), .foregroundColor: Theme.textDim]
+        let attrs: [NSAttributedString.Key: Any] = [.font: Theme.title(max(7.6, font.pointSize), .regular), .foregroundColor: Theme.text]
         for m in marks {
             let w: CGFloat = m.major ? 5 : 2.5
             rule(ctx, CGPoint(x: x, y: m.y), CGPoint(x: left ? x - w : x + w, y: m.y), weight: m.major ? 0.6 : hair, color: Theme.ink(m.major ? 0.75 : 0.45))
@@ -298,6 +332,10 @@ enum Atelier {
         ctx.saveGState()
         ctx.setFillColor(Theme.panelRaised.cgColor)
         ctx.addPath(topFace); ctx.fillPath(); ctx.addPath(side); ctx.fillPath(); ctx.fill(front)
+        // Reserve the brightest plane for the bevel and leave a solid channel-coloured enamel face.
+        wash(ctx, front, color: ink, alpha: active ? 0.47 : 0.25)
+        ctx.addPath(topFace); ctx.setFillColor(gold.withAlphaComponent(0.25).cgColor); ctx.fillPath()
+        ctx.addPath(side); ctx.setFillColor(Theme.ink(0.2).cgColor); ctx.fillPath()
         ctx.addPath(side); ctx.clip()
         hatch(ctx, side.boundingBox.insetBy(dx: -1, dy: -1), spacing: 1.2, color: Theme.ink(0.55), weight: 0.4)
         ctx.restoreGState()
@@ -322,7 +360,15 @@ enum Atelier {
         ctx.scaleBy(x: 2, y: 2)
         ctx.translateBy(x: 0, y: size.height); ctx.scaleBy(x: 1, y: -1)
         let r = CGRect(origin: .zero, size: size)
-        // The housing: a heavy outer rule and a fine inner one, like a plate's border.
+        // The drum is recessed in a brass bezel. Only its end cheeks are engraved;
+        // the rotating numerals have a clean, even sheet of paper behind them.
+        let stock = r.insetBy(dx: 0.75, dy: 0.75)
+        ctx.setFillColor(Theme.panelRaised.cgColor); ctx.fill(stock)
+        wash(ctx, stock, color: gold, alpha: Theme.isLight ? 0.14 : 0.19)
+        for x in [stock.minX + 2.2, stock.maxX - 8] {
+            hatch(ctx, CGRect(x: x, y: stock.minY + 2.2, width: 5.8, height: stock.height - 4.4),
+                  spacing: 1.8, color: Theme.ink(0.28), weight: 0.4)
+        }
         box(ctx, r.insetBy(dx: 0.75, dy: 0.75), weight: medium, color: ink)
         box(ctx, r.insetBy(dx: 2.5, dy: 2.5), weight: hair, color: Theme.ink(0.5))
         let inner = r.insetBy(dx: 11, dy: 4)
@@ -336,7 +382,8 @@ enum Atelier {
             rule(ctx, CGPoint(x: x + 0.8, y: 2.5), CGPoint(x: x + 0.8, y: r.maxY - 2.5), weight: hair, color: Theme.ink(0.6))
         }
         for window in windows {
-            box(ctx, window, weight: hair, color: Theme.ink(0.6))
+            ctx.setFillColor(Theme.well.cgColor); ctx.fill(window)
+            box(ctx, window, weight: fine, color: Theme.ink(0.65))
             // Drum shading: three short rules near each edge, clear of the figures (data first).
             for (edge, dir) in [(window.minY, CGFloat(1)), (window.maxY, -1)] {
                 for i in 0..<3 {
@@ -435,22 +482,44 @@ enum Atelier {
         ctx.restoreGState()
     }
 
-    /// The side of a turned dial (y down), drawn once per size and plate (cached); the dial's own face covers the top.
-    /// Decorative: no value is read from it.
-    private static var skirts: [String: CGImage] = [:]
-    static func turnedSkirt(size: CGSize, radius r: CGFloat) -> CGImage? {
-        guard r > 3, size.width > 0 else { return nil }
-        let key = "\(Int(size.width * 2))x\(Int(size.height * 2))-\(Int(r * 4))-\(Theme.activeVariant.rawValue)-\(Illustrated.on)"
-        if let image = skirts[key] { return image }
+    private static var dialImages: [String: CGImage] = [:]
+
+    /// The skirt remains at its mounting radius while the face and its needle move together on the control.
+    static func turnedSkirt(size: CGSize, radius: CGFloat) -> CGImage? {
+        dialImage(size: size, radius: radius, face: false)
+    }
+
+    static func turnedCap(size: CGSize, radius: CGFloat) -> CGImage? {
+        dialImage(size: size, radius: radius, face: true)
+    }
+
+    private static func dialImage(size: CGSize, radius r: CGFloat, face: Bool) -> CGImage? {
+        guard r > 3, size.width > 0, size.height > 0 else { return nil }
+        let key = "\(Int(size.width * 2))x\(Int(size.height * 2))-\(Int(r * 4))-\(Theme.activeVariant.rawValue)-\(Illustrated.on)-\(face)"
+        if let image = dialImages[key] { return image }
         let w = Int(ceil(size.width * 2)), h = Int(ceil(size.height * 2))
         guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         ctx.scaleBy(x: 2, y: 2)
-        ctx.translateBy(x: 0, y: size.height); ctx.scaleBy(x: 1, y: -1) // y down, as the knob draws
+        ctx.translateBy(x: 0, y: size.height); ctx.scaleBy(x: 1, y: -1)
         let c = CGPoint(x: size.width / 2, y: size.height / 2)
-        obliqueSide(ctx, circle: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r), ink: ink)
+        let disc = CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)
+        if face {
+            // A turned brass ferrule around a clean ceramic face. Keep the bevel and shadow cuts at
+            // the perimeter so the moving pointer always crosses an unmarked surface.
+            ctx.saveGState(); ctx.addEllipse(in: disc); ctx.clip()
+            let rim = CGMutablePath()
+            rim.addEllipse(in: disc); rim.addEllipse(in: disc.insetBy(dx: 2.8, dy: 2.8))
+            ctx.addPath(rim); ctx.setFillColor(gold.withAlphaComponent(0.28).cgColor); ctx.fillPath(using: .evenOdd)
+            globeShade(ctx, disc, flipped: true)
+            loop(ctx, disc.insetBy(dx: 2.1, dy: 2.1), weight: 0.7, color: Theme.ink(0.55))
+            screwHead(ctx, c, radius: max(1.4, min(2.2, r * 0.15)))
+            ctx.restoreGState()
+        } else {
+            obliqueSide(ctx, circle: disc, ink: ink)
+        }
         let image = ctx.makeImage()
-        skirts[key] = image
+        dialImages[key] = image
         return image
     }
 
@@ -746,8 +815,25 @@ extension Atelier {
             return Theme.ui(f.pointSize, bold ? .semibold : .regular)
         }
         if let c = view as? NSControl, let f = replace(c.font) { c.font = f }
-        if let t = view as? NSTableView {
-            for col in t.tableColumns { if let f = replace(col.headerCell.font) { col.headerCell.font = f } }
+        if let scroll = view as? NSScrollView { installScrollers(in: scroll) }
+        if let table = view as? NSTableView, table.headerView != nil {
+            for column in table.tableColumns where !(column.headerCell is AtelierHeaderCell) {
+                let old = column.headerCell
+                let header = AtelierHeaderCell(textCell: old.stringValue)
+                header.attributedStringValue = NSAttributedString(string: old.stringValue,
+                    attributes: [.font: Theme.ui(11, .semibold), .foregroundColor: Theme.isLight ? Theme.text : Theme.window])
+                header.alignment = old.alignment
+                header.lineBreakMode = old.lineBreakMode
+                column.headerCell = header
+            }
+        }
+        if let field = view as? NSTextField, field.isEditable, field.isBezeled {
+            field.backgroundColor = Theme.panelRaised
+            field.textColor = Theme.text
+        }
+        if let key = view as? NSButton, type(of: key) == NSButton.self, key.isBordered,
+           key.bezelStyle == .rounded, key.keyEquivalent.isEmpty {
+            engraveKey(key)
         }
         for s in view.subviews { unifyFonts(in: s) }
     }

@@ -378,7 +378,7 @@ struct TrackTint {
     var waveform: NSColor {
         switch family {
         case .manuscript: OKLCH.adjust(base, dl: Theme.isLight ? -0.22 : 0.1, chromaScale: 0.9)   // ink drawn on the paper
-        case .glass: OKLCH.adjust(base, dl: Theme.isLight ? -0.2 : 0.14, chromaScale: 0.85)     // light suspended in the glass
+        case .glass: OKLCH.adjust(base, dl: Theme.isLight ? -0.26 : 0.14, chromaScale: 0.85)     // light suspended in the glass
         case .flat: OKLCH.adjust(base, dl: 0.12, chromaScale: 0.85)
         }
     }
@@ -464,7 +464,7 @@ extension Theme {
         switch activeStyle {
         case .atelier: isLight ? hex(0xE9DFC8) : hex(0x3A3022)
         case .warmAnalog: hex(0x4A3A2C)
-        case .prism: isLight ? NSColor.white.withAlphaComponent(0.85) : hex(0x2A3550)
+        case .prism: isLight ? hex(0xE0E9F5) : hex(0x2A3550)
         default: hex(0x34373F)
         }
     }
@@ -476,6 +476,7 @@ extension Theme {
         let tint = controlTint
         switch view {
         // Only when different, so a pass over an already tinted window redraws nothing.
+        case let scroll as NSScrollView: Prism.installScrollers(in: scroll)
         case let s as NSSlider: if s.trackFillColor != tint { s.trackFillColor = tint }
         case let s as NSSegmentedControl: if s.selectedSegmentBezelColor != tint { s.selectedSegmentBezelColor = tint }
         case let p as NSPopUpButton where !p.pullsDown && (p.isBordered || p.identifier?.rawValue == "themedPopup"):
