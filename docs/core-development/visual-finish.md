@@ -135,7 +135,10 @@ codesign --verify --deep --strict dist/Dalnok.app
 
 Release app: `/Users/derek/Projects/Code/DAW-core-evolution/dist/Dalnok.app`.
 Code main remains unchanged. Source commit `3218287` is committed on the feature branch;
-this document accompanies the evidence delivery. Public site publication is recorded below when complete.
+evidence commit `90e5b5f` is pushed alongside it. Published **site/ only** to
+`droper23/dalnok-status` as `63f6b83`. Pages run `48331244725` succeeded;
+the live parity JSON was fetched and contains the A1 source evidence.
+The original checkout and main branch were preserved.
 
 ## Exact performance reproduction
 

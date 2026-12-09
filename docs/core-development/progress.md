@@ -13,6 +13,8 @@ See [A1 visual finish](visual-finish.md) for implemented changes, review coverag
 blocked compositor recording and remaining style work. A1 source `3218287` passes the full 12-run matrix and current engine tests; the final Retina
 review, source evidence and delivered screenshots are recorded in the linked visual document.
 Remaining style acceptance is explicit, especially live compositor/VoiceOver review.
+A1 source/evidence are pushed through `90e5b5f`; site-only publication `63f6b83` is live,
+with Pages run `48331244725` successful and parity JSON verified.
 
 ## Orientation and evidence
 
