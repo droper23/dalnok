@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- **Visual finish:** Graphite uses quiet digital telemetry cards and persistent value arcs; Warm Analog gains aluminum faders, stereo analogue indicators and a session desk; Prism gains clearer optical materials, daylight meters, glass browser/palette/piano roll; Atelier gains engraved keys, table headers, dial ferrules and scroll rails.
+- Toolbar presses and page arrivals have per-look motion; springs land at rest, interrupted feedback retargets smoothly, and recording indicators follow live Reduce Motion changes.
+- Clip/Devices tabs have their own device toolbar, preserving plug-in control sizes and keeping headers accessible. Theme previews and screenshots reflect the new materials. Analogue master indicators are peak-fed; LUFS/true peak remain the output measurements.
+
 - Native built-in plug-in editors now register their factories and window dimensions through a shared host registry. Guitar Studio and Guitar Tune use it; unknown editors keep the searchable Controls panel.
 - Native plug-in windows fit usable display space, with polling suspended while their editor is hidden, occluded or inactive. Compact tuner sizing and editor cleanup have end-to-end checks.
 - GUI recording and tempo-map checks wait for device/UI state instead of assuming fixed delays, retaining their original duration and display assertions.

@@ -1,9 +1,18 @@
 # Core DAW evolution — resumable progress
 
-Updated 2026-12-09. Milestone A0: baseline, shared editor contract and compact native windows.
+Updated 2026-12-09. Current priority: Milestone A1 visual finish and motion in all six looks.
+A0 (baseline/shared editor contract/compact native windows) is verified below.
 Branch `feat/core-daw-evolution`; worktree `/Users/derek/Projects/Code/DAW-core-evolution`.
-Base commit `16321fc`. Latest verified source commit: `f4d151255c14bd8014dd1526b1f3668aa98fb768`.
+Base commit `16321fc`. Latest verified source commit: `3218287a003ad4f60c9e61c84d852cfb5db30187`.
 The following documentation/evidence commit changes no application source. Do not merge into main without owner approval.
+
+## Current visual milestone
+
+Owner steering prioritizes finishing the visual styles and animation before new layout features.
+See [A1 visual finish](visual-finish.md) for implemented changes, review coverage, exact checks,
+blocked compositor recording and remaining style work. A1 source `3218287` passes the full 12-run matrix and current engine tests; the final Retina
+review, source evidence and delivered screenshots are recorded in the linked visual document.
+Remaining style acceptance is explicit, especially live compositor/VoiceOver review.
 
 ## Orientation and evidence
 
@@ -36,6 +45,11 @@ The following documentation/evidence commit changes no application source. Do no
   GuitarTuneEditor.swift, SelfTest+Guitar.swift, SelfTest+Mixer.swift and SelfTest+Recording.swift. Documentation updates accompany the change.
 
 ## Confirmed defects and remaining priorities
+
+**Priority update:** visual finish and motion (A1) come first per the owner's latest steering.
+Plugin transactions and named layouts remain follow-on work; the list below records the broader
+program backlog, not permission to expand features before the style review.
+
 
 The full row-by-row documentation/parity audit remains open. For example the VST3 entry still
 lists automation/PDC as todo despite newer implementation and test references elsewhere;
@@ -114,7 +128,8 @@ hotplug/loopback/simultaneous capture are not newly verified. The matrix result 
 
 ## Delivery
 
-- Source and evidence pushed to `origin/feat/core-daw-evolution`; code main remains unchanged.
+- A0 source/evidence were pushed to `origin/feat/core-daw-evolution`; code main remains unchanged.
+  A1 verified source: `3218287` (delivery/publication recorded in the visual progress document).
 - Final `scripts/bundle.sh` passes; `codesign --verify --deep --strict dist/Dalnok.app` passes.
   Built app: `/Users/derek/Projects/Code/DAW-core-evolution/dist/Dalnok.app`.
 - Published **site/ only** with `scripts/publish-site.sh`. GitHub Pages run `48270894731`

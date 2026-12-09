@@ -1,7 +1,7 @@
 {
   "product": "Dalnok",
   "updated": "2026-12-09",
-  "milestone": "Core DAW evolution: native editor compatibility and compact windows (A0)",
+  "milestone": "Visual finish and motion across six looks (A1)",
   "rubric": "Each feature is split into concrete steps. A verified step (backed by an automated test, the app's end-to-end self-test, or a measured benchmark) counts 1. An implemented-but-unverified step counts 0.5. Planned steps count 0. Feature % = step score ÷ steps. Overall parity weights features by priority (P0 = 3, P1 = 2, P2 = 1). A reference DAW's parity covers only the features that DAW has.",
   "references": {
     "logic": "Logic Pro",
@@ -26,7 +26,7 @@
   "screenshots": [
     {
       "file": "screenshots/arrangement.png",
-      "caption": "Arrangement: rainbow track colors from green, gain and pan knobs, M/S chips, vertical meters, control bar in the title bar."
+      "caption": "Graphite: arrangement, mixer and digital device cards with measured gain-reduction history and persistent parameter arcs."
     },
     {
       "file": "screenshots/recording-midi.png",
@@ -42,7 +42,7 @@
     },
     {
       "file": "screenshots/warm-analog.png",
-      "caption": "Warm Analog: the same layout as hardware — LED buttons, metal knobs with LED rings, LED ladder meters, a VFD position display, lit scribble-strip track names, and plug-ins as rack units joined by patch cables."
+      "caption": "Warm Analog: machined aluminum faders, separate peak-fed left/right analogue indicators, illuminated switches and a patched pedal chain."
     },
     {
       "file": "screenshots/settings.png",
@@ -50,11 +50,11 @@
     },
     {
       "file": "screenshots/command-palette.png",
-      "caption": "Command palette (⌘K): fuzzy search over every command, with its menu location and shortcut."
+      "caption": "Prism Dark command palette: fuzzy search over menu actions, with location and keyboard shortcuts."
     },
     {
       "file": "screenshots/empty-state.png",
-      "caption": "Empty project: a drop zone with Import Audio, Open Project, and Migration Assistant."
+      "caption": "Warm Analog session desk: tempo, time signature, audio setup, first tracks and recent projects."
     },
     {
       "file": "screenshots/welcome.png",
@@ -70,7 +70,23 @@
     },
     {
       "file": "screenshots/plugins.png",
-      "caption": "Plug-ins: installed VST3, CLAP and Audio Unit plug-ins with type and scan status (shown filtered to Apple's built-in units). Loading them onto tracks comes next."
+      "caption": "Prism Light plug-in browser, filtered to Dalnok built-ins: categories, search, favorites, metadata and insertion controls."
+    },
+    {
+      "file": "screenshots/prism-dark.png",
+      "caption": "Prism Dark: directional optical surfaces, spectral signal paths and light-pipe meters."
+    },
+    {
+      "file": "screenshots/prism-light.png",
+      "caption": "Prism Light: ink-depth waveforms and controls on pale glass, with clearer meter levels and peak markers."
+    },
+    {
+      "file": "screenshots/atelier-dark.png",
+      "caption": "Atelier Dark: cream-and-gold engraved controls, instrument figures and ruled console divisions."
+    },
+    {
+      "file": "screenshots/atelier-light.png",
+      "caption": "Atelier Light: parchment, engraved dials and keys, measured figures and ink controls."
     }
   ],
   "features": [
@@ -1750,9 +1766,33 @@
         [
           "Prism plug-in figures (optics: aperture, caustics, light echoes, refraction, interference; EQ coloured by frequency), moving and linked to their parameters; stock controls drawn in each look",
           "verified"
+        ],
+        [
+          "Graphite digital device cards, persistent value arcs and measured RMS/gain-reduction telemetry with honest silence display",
+          "verified"
+        ],
+        [
+          "Warm Analog machined faders and independently calibrated peak-fed left/right analogue indicators",
+          "verified"
+        ],
+        [
+          "Prism optical material refinement and themed browser, command palette and piano-roll surfaces",
+          "implemented"
+        ],
+        [
+          "Atelier engraved native keys, table headers and rails preserve actions and scroll position",
+          "verified"
+        ],
+        [
+          "Per-look interruption-safe press/entry motion, spring endpoints at rest and live Reduce Motion for recording indicators",
+          "verified"
+        ],
+        [
+          "Clip/Devices switch has a reserved toolbar without obscuring plug-in controls",
+          "verified"
         ]
       ],
-      "evidence": "UI audit, reviewed screenshots, and app self-tests in both themes. Live switching: the self-test changes the theme in Settings both ways from each theme; the main window is rebuilt in the new style with the same project, track colours and undo history, settings stays open (a change during recording waits for a relaunch). Warm Analog extras: vintage track palette, tape reels (self-test checks they wind with the playhead), splice-bay Takes window, lit-pin piano roll, walnut mixer cheeks. Motion: the self-test checks knob glide, record pulse, palette fade, analog lamp warm-up and cool-down, patch-cable settling, and Reduce Motion. Animation timing has not been visually reviewed in motion. Warm Analog: the self-test passes all checks in that theme (including the patch-cable count for a two-plug-in chain); visual review from snapshots; see 06 - Design/Warm Analog. Warm Analog control-bar tape strip: GUI self-test checks play, pause, winding and return to zero; real input on a generated project also confirmed PLAY, FF and RTZ. The self-test verifies focused-key Space and wind press/release; real Space and Return toggled LOOP after accessibility focus was set. Prism and Atelier (2026-11-22): the full self-test passes in each theme and version (Prism Dark 908 and Light 889 checks, Atelier Dark 908 and Light 889, at 48 and 44.1 kHz), including switching every theme from View > Theme with the project, zoom and fonts kept, Light/Dark per theme, and Composition Overview keyboard navigation; reviewed from a 13-frame gallery per theme. 2026-11-22: Atelier redrawn as a codex (engraved plates; each plug-in display a figure drawn from live data, reverbs as an acoustic chamber); self-test passes in both versions at both rates. Accessibility pass in all six looks: an automated audit of 13 windows (every control has an accessible name; with Full Keyboard Access, Tab reaches every control and the loop closes) passes in each; it has not been listened to with VoiceOver itself. 2026-11-22 night: Atelier plug-ins as lettered legend plates, engraved glyphs and one serif; the full matrix passes in all six looks at both rates (Atelier 1028 / 1009). Later that night: Atelier plug-ins as one engraving (stations on the signal line, figures dragged by lettered parts, unit instruments in the key); matrix passes in all six looks (Atelier 1033 / 1014), with checks for the governor drag and long insert chains. Figure motion and linking: self-test (the governor spins, holds under the pointer, lights its row both ways); gallery frame 15-figures (at rest and mid-motion). Prism figures: self-test drags the aperture's threshold part, checks its motion, hover link and VoiceOver sliders (all six looks × 48/44.1 kHz pass); README plug-in clips recorded live.",
+      "evidence": "UI audit, reviewed screenshots, and app self-tests in both themes. Live switching: the self-test changes the theme in Settings both ways from each theme; the main window is rebuilt in the new style with the same project, track colours and undo history, settings stays open (a change during recording waits for a relaunch). Warm Analog extras: vintage track palette, tape reels (self-test checks they wind with the playhead), splice-bay Takes window, lit-pin piano roll, walnut mixer cheeks. Motion: the self-test checks knob glide, record pulse, palette fade, analog lamp warm-up and cool-down, patch-cable settling, and Reduce Motion. Animation timing has not been visually reviewed in motion. Warm Analog: the self-test passes all checks in that theme (including the patch-cable count for a two-plug-in chain); visual review from snapshots; see 06 - Design/Warm Analog. Warm Analog control-bar tape strip: GUI self-test checks play, pause, winding and return to zero; real input on a generated project also confirmed PLAY, FF and RTZ. The self-test verifies focused-key Space and wind press/release; real Space and Return toggled LOOP after accessibility focus was set. Prism and Atelier (2026-11-22): the full self-test passes in each theme and version (Prism Dark 908 and Light 889 checks, Atelier Dark 908 and Light 889, at 48 and 44.1 kHz), including switching every theme from View > Theme with the project, zoom and fonts kept, Light/Dark per theme, and Composition Overview keyboard navigation; reviewed from a 13-frame gallery per theme. 2026-11-22: Atelier redrawn as a codex (engraved plates; each plug-in display a figure drawn from live data, reverbs as an acoustic chamber); self-test passes in both versions at both rates. Accessibility pass in all six looks: an automated audit of 13 windows (every control has an accessible name; with Full Keyboard Access, Tab reaches every control and the loop closes) passes in each; it has not been listened to with VoiceOver itself. 2026-11-22 night: Atelier plug-ins as lettered legend plates, engraved glyphs and one serif; the full matrix passes in all six looks at both rates (Atelier 1028 / 1009). Later that night: Atelier plug-ins as one engraving (stations on the signal line, figures dragged by lettered parts, unit instruments in the key); matrix passes in all six looks (Atelier 1033 / 1014), with checks for the governor drag and long insert chains. Figure motion and linking: self-test (the governor spins, holds under the pointer, lights its row both ways); gallery frame 15-figures (at rest and mid-motion). Prism figures: self-test drags the aperture's threshold part, checks its motion, hover link and VoiceOver sliders (all six looks × 48/44.1 kHz pass); README plug-in clips recorded live. A1 visual pass (2026-12-09): generated-band desktop/compact Retina galleries in all six looks, shared native control/material refinements, SelfTest+VisualFinish numeric stereo/RMS/history and native action/scroll checks, SelfTest+Motion interruption/spring/accessibility checks, SelfTest+Plugins mode-toolbar bounds check. Final GUI matrix 12/12 PASS, six looks × 48/44.1 kHz (12–14 environment skips per run). Prism material/contrast refinement remains implemented pending live/composited visual sign-off. Analogue indicators are peak-fed ballistic displays, not certified IEC VU meters. Live compositor motion recordings remain unverified: after unlocking, window-only capture failed to process its first sample buffer. Real VoiceOver review remains unverified. Verified A1 source 3218287; 397 engine tests PASS. Six 48 kHz release audio smoke runs (8-track generated band) have zero overloads/misses/budget skips, worst block 0.26–0.28 ms of 10.67 ms. Display locked; no unlocked animation performance claim.",
       "screenshot": "screenshots/warm-analog.png"
     },
     {

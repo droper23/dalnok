@@ -30,13 +30,19 @@ recording, editing, and mixing in a fast, focused native app, in the look you wo
   lands on the exact sample it was played to.
 - **Plug-ins can't take it down.** VST3, CLAP and Audio Units are validated in a separate scanner and, by default, run
   in their own processes. A crashing plug-in is reported on its track while the music keeps playing.
-- **A device chain you can see working.** Every plug-in gets a faceplate with a display that suits it: a VU meter for
-  dynamics, an EQ screen with draggable bands, a transfer curve, a goniometer.
+- **A device chain you can see working.** Every plug-in gets a display that suits it: gain-reduction telemetry,
+  an EQ screen with draggable bands, a transfer curve or a goniometer, drawn in the language of your theme.
 - **Four themes, six looks**, from a flat digital workstation to a pedalboard, a room of glass and a drafting table.
   All of them share every command, shortcut and control.
 - **Bring your projects.** Dalnok imports Logic Pro, Ableton Live, REAPER and Final Cut XML projects, or a folder of
   stems, and reports what came across. On first launch, pick the keyboard shortcuts you already know (Logic, Ableton,
   Pro Tools, Cubase, Studio One or REAPER).
+
+## Visual finish in development
+
+The current development branch refines all six looks: digital telemetry in Graphite, machined console details in
+Warm Analog, clearer optical surfaces in Prism, and engraved controls in Atelier. The screenshots show this pass;
+see [visual progress and verification](docs/core-development/visual-finish.md) for what is verified and what remains.
 
 ## New in 0.4.0
 - **Two new themes, Prism and Atelier**, each with a light and a dark version (View ▸ Theme, Settings ▸ Appearance;
@@ -64,6 +70,8 @@ the project, undo history and zoom stay where they were.
 | <img src="assets/screenshots/atelier-light.png" alt="Atelier Light: a codex of engraved plates, sepia on parchment" width="100%"><br>**Atelier Light**: an engraved codex, sepia on parchment | <img src="assets/screenshots/atelier-dark.png" alt="Atelier Dark: cream and gold engraving on dark umber" width="100%"><br>**Atelier Dark**: cream and gold engraving on umber |
 
 ### See them move
+
+The clips below show the 0.4.0 preview release.
 Each tour plays the same generated project: the mixer opens and closes, a plug-in is switched off and on, and the
 device chain follows the selected track.
 

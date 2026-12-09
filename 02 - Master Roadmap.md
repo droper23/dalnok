@@ -48,3 +48,6 @@ The A–G program is tracked in [core progress](docs/core-development/progress.m
 Milestone A visual/interaction review and additive native editor compatibility, then editing,
 composition, routing, mixing, export and hardening. Existing checked milestones above remain
 complete; verify source and evidence before reviving items from older audits.
+
+A1 now prioritizes complete visual finish and motion in all six looks per the owner's steering.
+See [visual finish](docs/core-development/visual-finish.md); workspace-layout expansion is deferred.

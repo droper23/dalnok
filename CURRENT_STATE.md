@@ -5,6 +5,19 @@ milestone: 0.4.0 released 2026-11-23 (four themes in six looks with their own fi
 ---
 # Current State
 
+## Latest (2026-12-09): visual finish and motion in all six looks (A1)
+Owner priority: visual completeness and animation quality before new workspace features.
+Graphite digital cards/telemetry, Warm Analog console details and separate peak-fed analogue
+movements, Prism optical/contrast and secondary surfaces, Atelier engraving/rails/keys, and
+interruption-safe theme motion are implemented. The Clip/Devices switch has a reserved toolbar.
+Verified source `3218287`: 397 engine tests pass; full GUI matrix 12/12 PASS (12–14 environment
+skips/run); signature verified. All six release audio smoke runs have zero overloads, missed
+blocks or budget skips. Exact results and limitations are in [visual progress](docs/core-development/visual-finish.md).
+Retina galleries use generated band media and isolated preferences. Live compositor recordings
+remain unverified: after unlocking, window-only capture failed to process its first sample buffer.
+Sampled figure frames do not establish temporal smoothness.
+The overall style-completion and A–G program remain in progress.
+
 ## Latest (2026-12-09): core evolution, first host/UI sub-milestone
 Work continues in `feat/core-daw-evolution`, separate worktree `../DAW-core-evolution`.
 See [core progress](docs/core-development/progress.md) for verified results, audit findings,
