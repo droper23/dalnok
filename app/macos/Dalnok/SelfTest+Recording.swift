@@ -258,13 +258,18 @@ extension SelfTest {
 
         // MIDI recording through the menu (device clock).
         let before = s.track(keys.id)?.clips.count ?? 0
-        e.seek(Int64(e.sampleRate) * 8)
+        let recordStart = Int64(e.sampleRate) * 8
+        e.seek(recordStart)
+        await settle(e, recordStart)
         check(perform("Record", exact: true) && e.isRecording, "Record with only an instrument armed")
-        try? await Task.sleep(for: .milliseconds(150))
+        let preroll = e.position
+        check(await waitUntil { e.position >= preroll + Int64(e.sampleRate * 0.15) }, "MIDI recording device clock advances before input")
+        let noteStart = e.position
         dalnok_midi_inject(e.handle, 0x90, 67, 100)
-        try? await Task.sleep(for: .milliseconds(250))
+        check(await waitUntil { e.position >= noteStart + Int64(e.sampleRate * 0.25) }, "MIDI note held for 250 ms of device time")
         dalnok_midi_inject(e.handle, 0x80, 67, 0)
-        try? await Task.sleep(for: .milliseconds(100))
+        let noteEnd = e.position
+        check(await waitUntil { e.position >= noteEnd + Int64(e.sampleRate * 0.1) }, "MIDI note-off reaches the running device")
         check(perform("Stop Recording", exact: true), "stop MIDI recording")
         let recorded = s.track(keys.id)?.clips.last
         _ = recorded

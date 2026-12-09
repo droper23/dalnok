@@ -6,7 +6,7 @@ import AppKit
 import DalnokEngine
 
 @MainActor
-final class GuitarTuneEditor: NSView {
+final class GuitarTuneEditor: NSView, NativePluginEditor {
     static let preferredSize = CGSize(width: 860, height: 520)
     static let module = CGSize(width: 640, height: 360)
     let engine: Engine
@@ -54,10 +54,14 @@ final class GuitarTuneEditor: NSView {
     required init?(coder: NSCoder) { fatalError() }
     override var isFlipped: Bool { true }
 
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
+    private(set) var editorActive = false
+    func setEditorActive(_ active: Bool) {
+        guard active != editorActive else { return }
+        editorActive = active
         timer?.invalidate()
-        guard window != nil else { timer = nil; return }
+        timer = nil
+        guard active else { return }
+        tick()
         timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
     }
     /// The module at its design size, scaled to fit and centred; the dials across its foot.

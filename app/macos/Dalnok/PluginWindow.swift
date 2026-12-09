@@ -31,12 +31,14 @@ final class PluginWindowController: NSWindowController, NSWindowDelegate, NSTabl
     private(set) var hostEditorOpen = false
     private let editorTitle: String
 
-    /// Dalnok's own editor for one of its plug-ins (Guitar Studio, Guitar Tune), in place of a hosted GUI.
-    private(set) var builtinEditor: NSView?
+    /// A registered native editor in place of a hosted GUI.
+    private let nativeRegistration: BuiltinEditors.Registration?
+    private(set) var builtinEditor: (NSView & NativePluginEditor)?
 
     init(engine: Engine, slot: Int32, title: String, isolated: Bool = false, path: String = "") {
         self.engine = engine
-        builtinEditor = BuiltinEditors.make(path, engine: engine, slot: slot)
+        nativeRegistration = BuiltinEditors.registration(path)
+        builtinEditor = nativeRegistration?.make(engine, slot)
         self.slot = slot
         self.isolated = isolated
         self.editorTitle = title
@@ -49,6 +51,10 @@ final class PluginWindowController: NSWindowController, NSWindowDelegate, NSTabl
         window.backgroundColor = Theme.panel
         super.init(window: window)
         window.delegate = self
+        for name in [NSWindow.didChangeOcclusionStateNotification, NSApplication.didBecomeActiveNotification,
+                     NSApplication.didResignActiveNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(updateEditorActivity), name: name, object: nil)
+        }
 
         tabs.target = self
         tabs.action = #selector(tabChanged(_:))
@@ -125,6 +131,8 @@ final class PluginWindowController: NSWindowController, NSWindowDelegate, NSTabl
         tabChanged(nil)
         window?.center()
         window?.makeKeyAndOrderFront(nil)
+        updateEditorActivity()
+        refreshTimer?.invalidate()
         refreshTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.refreshValues() }
         }
@@ -138,6 +146,7 @@ final class PluginWindowController: NSWindowController, NSWindowDelegate, NSTabl
         window?.makeKeyAndOrderFront(nil)
         tabs.setEnabled(dalnok_plugin_has_editor(engine.handle, slot), forSegment: 0)
         note.stringValue = "The plug-in's own window runs in its own process: choose Plug-in above to show it."
+        refreshTimer?.invalidate()
         refreshTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.refreshValues() }
         }
@@ -169,10 +178,15 @@ final class PluginWindowController: NSWindowController, NSWindowDelegate, NSTabl
         v.autoresizingMask = [.width, .height]
         editorHost.addSubview(v)
         editorOpen = true
-        let size = (v as? GuitarStudioEditor).map { _ in GuitarStudioEditor.preferredSize } ?? GuitarTuneEditor.preferredSize
+        guard let registration = nativeRegistration else { return false }
+        let size = registration.preferredSize
         fitEditor(width: size.width, height: size.height)
         v.frame = editorHost.bounds
-        window?.contentMinSize = CGSize(width: 640, height: 300)
+        if let window {
+            let available = window.contentRect(forFrameRect: window.screen?.visibleFrame ?? window.frame).size
+            window.contentMinSize = CGSize(width: min(registration.minimumSize.width, available.width),
+                                           height: min(registration.minimumSize.height, available.height))
+        }
         return true
     }
 
@@ -206,10 +220,25 @@ final class PluginWindowController: NSWindowController, NSWindowDelegate, NSTabl
     private func fitEditor(width: CGFloat, height: CGFloat) {
         guard let window, width > 0, height > 0 else { return }
         let frame = window.frameRect(forContentRect: NSRect(x: 0, y: 0, width: max(width, 360), height: height))
+        // Native editors resize their contents; keep both dimensions inside the current display's work area.
+        let screen = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame
         var f = window.frame
         f.origin.y += f.height - frame.height
         f.size = frame.size
+        if nativeRegistration != nil, let screen { f = Self.fittedNativeFrame(f, to: screen) }
         window.setFrame(f, display: true)
+    }
+
+    /// Fit a resizable native editor to a display, preserving its top edge before constraining position.
+    static func fittedNativeFrame(_ requested: CGRect, to visible: CGRect) -> CGRect {
+        var frame = requested
+        frame.size.width = min(frame.width, visible.width)
+        let height = min(frame.height, visible.height)
+        frame.origin.y += frame.height - height
+        frame.size.height = height
+        frame.origin.x = max(visible.minX, min(frame.minX, visible.maxX - frame.width))
+        frame.origin.y = max(visible.minY, min(frame.minY, visible.maxY - frame.height))
+        return frame
     }
 
     /// Brings the window forward on its controls (the host editor's title-bar Controls, or the unit's menu).
@@ -239,10 +268,17 @@ final class PluginWindowController: NSWindowController, NSWindowDelegate, NSTabl
         let showEditor = tabs.selectedSegment == 0 && editorOpen
         editorHost.isHidden = !showEditor
         panel.isHidden = showEditor
+        updateEditorActivity()
         if !showEditor { refreshValues() }
     }
 
+    @objc private func updateEditorActivity() {
+        builtinEditor?.setEditorActive(editorOpen && !editorHost.isHidden && NSApp.isActive &&
+            window?.isVisible == true && window?.occlusionState.contains(.visible) == true)
+    }
+
     func windowWillClose(_ notification: Notification) {
+        builtinEditor?.setEditorActive(false)
         refreshTimer?.invalidate()
         refreshTimer = nil
         // An embedded GUI goes with this window. An isolated plug-in's own window is separate (the unit's Open shows it,

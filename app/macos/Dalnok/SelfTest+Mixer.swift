@@ -589,7 +589,7 @@ extension SelfTest {
         // Tempo and meter changes through the Transport menu, the tempo field and the meter popup.
         let beat96 = e.sampleRate * 60 / 96
         e.seek(Int64(beat96 * 6)) // bar 3 (3/4)
-        try? await Task.sleep(for: .milliseconds(50))
+        await settle(e, Int64(beat96 * 6))
         check(perform("Add Tempo Change at Playhead") && s.tempoPoints.count == 2 && s.tempoPoints[1].beat == 6,
               "Transport > Add Tempo Change adds a change at the playhead")
         w.window?.makeFirstResponder(nil)
@@ -606,13 +606,16 @@ extension SelfTest {
         check(s.meterPoints.last?.numerator == 7 && s.meter == (3, 4), "meter popup edits the change under the playhead only")
         check(abs(s.barToBeat(4) - (6 + 3.5 * 2)) < 1e-9, "bars after the change are 7/8 long")
         e.seek(Int64(s.beatToFrame(9.5)))
-        try? await Task.sleep(for: .milliseconds(150))
-        check(w.transport.timeLabel.stringValue.hasPrefix("4.1.") && w.transport.tempoField.stringValue == "144" &&
-              w.transport.meterPopup.titleOfSelectedItem == "7/8", "LCD, tempo and meter follow the playhead (\(w.transport.timeLabel.stringValue))")
+        let followed = await waitUntil {
+            w.transport.timeLabel.stringValue.hasPrefix("4.1.") && w.transport.tempoField.stringValue == "144" &&
+                w.transport.meterPopup.titleOfSelectedItem == "7/8"
+        }
+        check(followed, "LCD, tempo and meter follow the playhead (\(w.transport.timeLabel.stringValue))")
         e.seek(Int64(beat96))
-        try? await Task.sleep(for: .milliseconds(150))
-        check(w.transport.tempoField.stringValue == "96" && w.transport.meterPopup.titleOfSelectedItem == "3/4",
-              "control bar shows the first tempo before the change")
+        let firstTempo = await waitUntil {
+            w.transport.tempoField.stringValue == "96" && w.transport.meterPopup.titleOfSelectedItem == "3/4"
+        }
+        check(firstTempo, "control bar shows the first tempo before the change")
         try? w.snapshot(to: workdir.appendingPathComponent("tempo-map.png"))
         e.seek(Int64(s.beatToFrame(7)))
         try? await Task.sleep(for: .milliseconds(50))

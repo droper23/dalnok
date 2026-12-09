@@ -88,6 +88,37 @@ extension SelfTest {
         }
         defer { pw.window?.close() }
         check(pw.tabs.selectedSegment == 0 && !editor.isHidden && editor.window === pw.window, "Open shows Guitar Studio's editor first")
+        check(BuiltinEditors.has("dalnok:guitar-studio") && BuiltinEditors.has("guitar-tune"), "registry accepts stable IDs and legacy short IDs")
+        check(!BuiltinEditors.has("dalnok:unknown-selftest"), "unknown native editor keeps generic fallback")
+        let laptop = CGRect(x: 0, y: 80, width: 1512, height: 866)
+        let oversized = CGRect(x: -100, y: -100, width: 1800, height: 1100)
+        check(PluginWindowController.fittedNativeFrame(oversized, to: laptop) == laptop,
+              "oversized native editor fits a 14-inch laptop work area")
+        let secondary = CGRect(x: -1280, y: 100, width: 1280, height: 720)
+        check(PluginWindowController.fittedNativeFrame(oversized, to: secondary) == secondary,
+              "native editor respects an offset secondary display")
+        let invalid = BuiltinEditors.Registration(preferredSize: CGSize(width: CGFloat.infinity, height: 500),
+                                                  minimumSize: CGSize(width: 640, height: 380), make: GuitarTuneEditor.init)
+        check(!BuiltinEditors.register("selftest-invalid-size", invalid), "registry refuses non-finite editor dimensions")
+        if let registration = BuiltinEditors.registration("dalnok:guitar-studio") {
+            check(!BuiltinEditors.register("guitar-studio", registration), "duplicate editor registration cannot replace a factory")
+            if let window = pw.window, let screen = window.screen {
+                let available = window.contentRect(forFrameRect: screen.visibleFrame).size
+                if available.width >= registration.minimumSize.width && available.height >= registration.minimumSize.height {
+                    check(window.contentMinSize == registration.minimumSize, "native editor uses registered minimum size")
+                } else {
+                    check(window.contentMinSize.width <= available.width && window.contentMinSize.height <= available.height,
+                          "native editor minimum remains usable on a small display")
+                }
+            }
+        }
+        if let window = pw.window, let screen = window.screen {
+            check(screen.visibleFrame.insetBy(dx: -1, dy: -1).contains(window.frame), "native editor opens inside usable display bounds")
+        }
+        editor.setEditorActive(true)
+        pw.showControls()
+        check(!editor.editorActive, "Controls tab suspends native editor polling")
+        pw.showGUI()
         let rig = editor.rig
         rig.apply(StudioPreset.factory[0])
         editor.tick()
@@ -171,6 +202,19 @@ extension SelfTest {
         }
         defer { tw.window?.close() }
         tuner.layoutSubtreeIfNeeded()
+        tw.window?.setContentSize(CGSize(width: 900, height: 540))
+        tuner.layoutSubtreeIfNeeded()
+        check(tuner.dials.allSatisfy { tuner.bounds.contains($0.view.frame) }, "all tuner controls fit a compact 900 by 540 editor")
+        if let registration = BuiltinEditors.registration("guitar-tune") {
+            check(BuiltinEditors.register("selftest-native-editor", registration), "new editor registers without a host type branch")
+            let custom = PluginWindowController(engine: s.engine, slot: tune, title: "Registry integration", path: "dalnok:selftest-native-editor")
+            custom.show()
+            check(custom.builtinEditor is GuitarTuneEditor && custom.editorOpen, "host opens a dynamically registered editor")
+            custom.builtinEditor?.setEditorActive(true)
+            custom.window?.close()
+            check((custom.builtinEditor as? GuitarTuneEditor)?.editorActive == false && custom.builtinEditor?.superview == nil,
+                  "closing native editor suspends polling and detaches its view")
+        }
         let amount = tuner.dials.first { $0.id == 0 }?.view
         if let amount {
             dalnok_plugin_set_parameter(h, tune, 0, 0.2)

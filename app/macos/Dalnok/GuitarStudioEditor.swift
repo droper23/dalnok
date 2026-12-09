@@ -5,22 +5,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import AppKit
 
-/// The editors Dalnok draws for its own plug-ins (nil: the plug-in has none).
 @MainActor
-enum BuiltinEditors {
-    static func plugin(_ path: String) -> String { path.hasPrefix("dalnok:") ? String(path.dropFirst(7)) : path }
-    static func has(_ path: String) -> Bool { ["guitar-studio", "guitar-tune"].contains(plugin(path)) }
-    static func make(_ path: String, engine: Engine, slot: Int32) -> NSView? {
-        switch plugin(path) {
-        case "guitar-studio": GuitarStudioEditor(engine: engine, slot: slot)
-        case "guitar-tune": GuitarTuneEditor(engine: engine, slot: slot)
-        default: nil
-        }
-    }
-}
-
-@MainActor
-final class GuitarStudioEditor: NSView {
+final class GuitarStudioEditor: NSView, NativePluginEditor {
     static let preferredSize = CGSize(width: 1480, height: 760)
     let rig: StudioRig
     let stage: SpaceStage
@@ -58,10 +44,14 @@ final class GuitarStudioEditor: NSView {
         Space.field(ctx, bounds)
     }
 
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
+    private(set) var editorActive = false
+    func setEditorActive(_ active: Bool) {
+        guard active != editorActive else { return }
+        editorActive = active
         timer?.invalidate()
-        guard window != nil else { timer = nil; return }
+        timer = nil
+        guard active else { return }
+        tick()
         timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
     }
     @objc private func rigChanged(_ n: Notification) {
