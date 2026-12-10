@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- **Scale guide** in the piano roll: choose a scale and root from the clip editor's Scale menu to shade notes outside it; Lock Notes to Scale puts drawn and moved notes on the nearest degree (the same rule as Scale Quantize).
+- **Peak hold** on every mixer strip: the loudest peak since reset, red when it clipped; click to reset, ⌥-click resets all.
+- Clearer first-track choices on the start page.
+
 - **Native editors** for Compressor (transfer curve you can drag, gain-reduction history, attack/release model), Channel EQ (the real response curve with draggable bands and a live spectrum), Delay (every repeat laid out in time, per-repeat tone), Reverb (the space's delay lines, decay by frequency, measured tail), Saturator (the curve with live samples, harmonics and THD) and Limiter (a gain-staging staircase, reduction history, mix loudness).
 
 - **Edit bar:** snap on/off, grid value (Adaptive, 1 bar to 1/32, triplets) and follow playhead in the corner above the track headers. View ▸ Snap to Grid (⌘4), Finer/Coarser Grid (⌘1/⌘2), Triplet Grid (⌘3), Adaptive Grid, Follow Playhead. Nudging uses the grid.

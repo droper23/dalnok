@@ -12,6 +12,7 @@
 - Verify: `swift build`; `scripts/dev/selftest-matrix.sh -j 4 -o <dir>` (run only one matrix at a time).
 - A3 commits (`7979772`…`57c7b03`): six native effect editors ([A3](docs/core-development/a3-native-editors.md)),
   tests in `SelfTest+Editors.swift` (`DALNOK_SELFTEST_ONLY=editors`). Full matrix 12/12 (`/tmp/dalnok-m5-full5`).
+- Then `7f63d11` peak hold + start cards, `9376019` piano-roll scale guide. Full matrix 12/12 (`/tmp/dalnok-m6-full`).
 - Plug-in undo/transactions remain unimplemented (Codex queue item 1). Don't add UI-level undo around them.
 
 ---

@@ -1056,6 +1056,10 @@
         [
           "Channel-strip presets",
           "todo"
+        ],
+        [
+          "Latched peak readout per strip (red over 0 dBFS; click or ⌥-click to reset)",
+          "verified"
         ]
       ],
       "evidence": "App self-test: View > Mixer shows a strip per track, Track > New Bus adds a strip, the strip's output menu and + Send route a track, a fader drag lowers the volume as one undo step, and deleting a bus removes its sends. Reviewed in both themes with --uiwalk (including mid-drag). Inserts are still edited in the device panel."
@@ -1581,6 +1585,10 @@
         ],
         [
           "Standard MIDI File import and export (.mid: File ▸ Import MIDI File…, drag in, Clip ▸ Export MIDI Clip…)",
+          "verified"
+        ],
+        [
+          "Scale guide: rows outside a scale shaded, optional lock for drawn and moved notes (matches Scale Quantize)",
           "verified"
         ]
       ],

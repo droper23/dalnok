@@ -10,14 +10,15 @@ Source of most items: four independent A2 reviews (see [A2](a2-workflow-and-lapt
    Limiter ([A3](a3-native-editors.md)). Next: Gate (reuse the compressor's history + a hysteresis/hold diagram),
    Filter (the SVF's exact response), Chorus, Utility, Analyzer, Pitch Correct, then Synth (modulation workflow),
    Sampler and Drums. Same rule: only real data or exact parameter maths; label models.
-2. **Mixer strip gain staging:** numeric peak hold that latches and clears on click (⌥-click all); trim and Ø
-   on the strip (phase is in the Inspector only, `Inspector.swift:52`).
+2. **Mixer strip gain staging:** peak hold done (`7f63d11`). Still open: trim and Ø on the strip (phase is in the
+   Inspector only, `Inspector.swift:52`; trim needs Codex-4).
 3. **Insert picker:** "+ Insert" opens a searchable popover with Favorites/Recents (Library has both).
 4. **Track header automation:** per-track lane disclosure with parameter popup and Read/Touch/Latch chip
    (automation lane choice is global today, from the View menu).
-5. **Piano roll:** scale highlight/lock, ghost notes from other clips on the track, fold to used notes.
-6. **Start page and first launch:** retitle cards ("Record Audio: guitar, mic" / "Play Virtual Instrument"),
-   inline input picker with a live meter, "Skip: use Graphite" on the look picker.
+5. **Piano roll:** scale guide and lock done (`9376019`). Still open: ghost notes from other clips on the track,
+   fold to used notes, chord tools.
+6. **Start page and first launch:** card descriptions done (`7f63d11`). Still open: inline input picker with a live
+   meter, "Skip: use Graphite" on the look picker.
 7. **Look distinctness:** designer review says Warm Analog dark and Atelier dark are both warm brown with
    amber; consider moving Atelier dark toward ink/indigo paper. Needs owner sign-off (subjective).
 8. **Arrangement under the panels:** snap the arrangement viewport to whole rows or fade the last row

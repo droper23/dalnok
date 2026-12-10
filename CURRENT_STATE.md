@@ -5,6 +5,10 @@ milestone: 0.4.0 released 2026-11-23 (four themes in six looks with their own fi
 ---
 # Current State
 
+## Latest (2026-12-10): scale guide, mixer peak hold
+Piano roll scale guide with lock (verified against the engine's Scale Quantize), latched peak readouts on mixer
+strips, clearer start-page cards. Full GUI matrix 12/12 (`/tmp/dalnok-m6-full`). Queue: [queues](docs/core-development/queues.md).
+
 ## Latest (2026-12-10): native editors for six core effects (A3)
 Compressor, Channel EQ, Delay, Reverb, Saturator and Limiter open into their own editors with displays built only
 from engine data or the processors' exact maths (models labelled), direct manipulation on every screen, and
