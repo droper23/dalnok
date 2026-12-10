@@ -9,6 +9,7 @@ extension SelfTest {
     func nativeEffectEditors() async {
         await compressorEditor()
         await channelEQEditor()
+        await delayEditor()
     }
 
     /// Writes a view to the run folder at 2× (editor snapshots for review).
@@ -208,6 +209,90 @@ extension SelfTest {
               "band keys and the curve are described for VoiceOver")
         pw.window?.close()
         check(!editor.editorActive, "closing the window stops the EQ polling")
+    }
+}
+
+extension SelfTest {
+    /// Plain-value mapping of `specs` against the engine's own text at a few positions (mismatches, empty when equal).
+    func mappingMismatches(_ slot: Int32, _ specs: [CompressorParams.Spec]) -> [String] {
+        var bad: [String] = []
+        for spec in specs {
+            for n in [0.0, 0.37, 0.81, 1.0] {
+                var buf = [CChar](repeating: 0, count: 64)
+                guard dalnok_plugin_parameter_text(s.engine.handle, slot, spec.id, n, &buf, 64) == DALNOK_OK else { bad.append("\(spec.id): no text"); continue }
+                let text = String(cString: buf).replacingOccurrences(of: "−", with: "-")
+                let k = text.contains("kHz") ? 1000.0 : text.hasSuffix(" s") ? 1000 : 1
+                let v = text.split(whereSeparator: { !"0123456789.-".contains($0) }).first.flatMap { Double($0) }.map { $0 * k }
+                let expected = CompressorParams.plain(spec, n)
+                if let v, abs(v - expected) <= max(0.011, abs(expected) * 0.006) { continue }
+                bad.append("\(spec.id)@\(n): \(text) vs \(expected)")
+            }
+        }
+        return bad
+    }
+
+    func delayEditor() async {
+        typealias P = DelayParams
+        let e = s.engine, h = e.handle
+        guard let track = s.tracks.first(where: { !$0.isInstrument && !$0.isBus })?.id else { return check(false, "delay editor: an audio track") }
+        w.headers.select(track)
+        let slot = (try? s.addPlugin(track, path: "dalnok:delay")) ?? 0
+        guard slot != 0 else { return check(false, "Dalnok Delay inserts") }
+        defer { s.removePlugin(track, slot) }
+        let bad = mappingMismatches(slot, [P.timeL, P.timeR, P.feedback, P.lowCut, P.highCut, P.mix])
+        check(bad.isEmpty, "the Delay editor maps every parameter as the engine does (\(bad.prefix(3)))")
+        // The loop filters' magnitude: the closed form against running the engine's own recursion on a 1 kHz sine.
+        let rate = 48_000.0, hc = 4_000.0, lc = 300.0
+        let cl = P.onePole(hc, rate), ch = P.onePole(lc, rate)
+        var lp = 0.0, hpIn = 0.0, peak = 0.0
+        for i in 0..<48_000 {
+            let x = sin(2 * Double.pi * 1000 * Double(i) / rate)
+            lp += cl * (x - lp); hpIn += ch * (lp - hpIn)
+            if i > 24_000 { peak = max(peak, abs(lp - hpIn)) }
+        }
+        let closed = P.loopMagnitude(highCutHz: hc, lowCutHz: lc, hz: 1000, rate: rate)
+        check(abs(peak - closed) < 0.01, String(format: "the repeat tone formula matches the loop's recursion at 1 kHz (%.3f vs %.3f)", closed, peak))
+        let plain = P.echoes(timeL: 300, timeR: 450, feedback: 50, pingPong: false, passGain: 1)
+        let left = plain.filter { !$0.right }
+        check(left.count > 3 && abs(left[1].ms - 600) < 1e-9 && abs(left[1].db + 6.0206) < 0.001 && plain.contains { $0.right && abs($0.ms - 450) < 1e-9 },
+              "stereo repeats fall every time on each side, 6 dB a pass at 50% feedback")
+        let ping = P.echoes(timeL: 300, timeR: 450, feedback: 50, pingPong: true, passGain: 1)
+        check(ping.count > 3 && !ping[0].right && ping[1].right && abs(ping[1].ms - 750) < 1e-9 && abs(ping[2].ms - 1050) < 1e-9,
+              "ping pong starts left and alternates, each crossing adding the other side's time")
+
+        w.openPluginWindow(track: track, slot: slot)
+        guard let pw = w.pluginWindows[slot], let editor = pw.builtinEditor as? DelayEditor else { return check(false, "the Delay's window shows its own editor") }
+        defer { pw.window?.close() }
+        editor.layoutSubtreeIfNeeded()
+        check(editor.dials.count == 6 && editor.dials.allSatisfy { editor.bounds.contains($0.view.frame) } && editor.bounds.contains(editor.pingPong.frame),
+              "six dials and the ping pong key fit the editor")
+        pw.window?.setContentSize(CGSize(width: 640, height: 420)); editor.layoutSubtreeIfNeeded()
+        check(editor.dials.allSatisfy { editor.bounds.contains($0.view.frame) }, "and the minimum size")
+        pw.window?.setContentSize(DelayEditor.preferredSize); editor.layoutSubtreeIfNeeded()
+        func timeL() -> Double { var p = DalnokPluginParameter(); dalnok_plugin_parameter(h, slot, Int32(P.timeL.id), &p); return CompressorParams.plain(P.timeL, p.value) }
+        // Drag the upper lane 200 pt right: the left time doubles.
+        let before = timeL(), view = editor.echoes
+        func at(_ type: NSEvent.EventType, _ p: CGPoint) -> NSEvent {
+            NSEvent.mouseEvent(with: type, location: view.convert(p, to: nil), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                               windowNumber: view.window?.windowNumber ?? 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+        }
+        let start = CGPoint(x: 100, y: 20)
+        view.mouseDown(with: at(.leftMouseDown, start))
+        for k in 1...5 { view.mouseDragged(with: at(.leftMouseDragged, CGPoint(x: start.x + 40 * CGFloat(k), y: start.y))) }
+        view.mouseUp(with: at(.leftMouseUp, CGPoint(x: start.x + 200, y: start.y)))
+        check(abs(timeL() / before - 2) < 0.02 && abs((view.settings.list.first { !$0.right }?.ms ?? 0) - timeL()) < 0.01,
+              String(format: "dragging the left lane doubles the left time (%.0f → %.0f ms) and the first left repeat follows", before, timeL()))
+        _ = editor.pingPong.accessibilityPerformPress()
+        check(editor.pingPong.isOn && view.settings.pingPong && view.settings.list.dropFirst().first?.right == true, "the ping pong key switches the pattern to alternate")
+        _ = editor.pingPong.accessibilityPerformPress()
+        editor.setEditorActive(true)
+        e.seek(0); e.play()
+        let heard = await waitUntil(timeout: 4) { editor.output.recentPeak > -60 }
+        e.pause()
+        check(heard, String(format: "playing, the output screen shows the plug-in's measured level (%.0f dB)", editor.output.recentPeak))
+        saveView(editor, "delay-editor.png")
+        pw.window?.close()
+        check(!editor.editorActive, "closing the window stops the Delay polling")
     }
 }
 
