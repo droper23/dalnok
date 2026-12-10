@@ -21,6 +21,8 @@ enum BuiltinEditors {
                                       minimumSize: CGSize(width: 640, height: 380), make: GuitarStudioEditor.init),
         "guitar-tune": Registration(preferredSize: GuitarTuneEditor.preferredSize,
                                     minimumSize: CGSize(width: 640, height: 380), make: GuitarTuneEditor.init),
+        "compressor": Registration(preferredSize: CompressorEditor.preferredSize,
+                                   minimumSize: CGSize(width: 640, height: 420), make: CompressorEditor.init),
     ]
 
     static func plugin(_ path: String) -> String { path.hasPrefix("dalnok:") ? String(path.dropFirst(7)) : path }

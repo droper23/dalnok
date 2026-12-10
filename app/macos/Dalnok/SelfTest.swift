@@ -133,6 +133,7 @@ final class SelfTest {
         case "panels": await sidePanels(); return finish()
         case "plugins": devicePanel(); return finish()
         case "guitar": guitarPlugins(); return finish()
+        case "editors": await nativeEffectEditors(); return finish()
         case "visual": visualFinish(); await motion(); return finish()
         default: break
         }
@@ -683,6 +684,7 @@ final class SelfTest {
         await clipEditorSteps()
         deadControls()
         guitarPlugins()
+        await nativeEffectEditors()
         await sidePanels()
         await tapeMachine()
         await markersAndTrackTools()
