@@ -3,16 +3,45 @@
 // real mouse events, and its live readings come from the engine while a generated session plays.
 // SPDX-License-Identifier: GPL-3.0-or-later
 import AppKit
+import AVFoundation
 import DalnokEngine
 
 extension SelfTest {
     func nativeEffectEditors() async {
-        await compressorEditor()
-        await channelEQEditor()
-        await delayEditor()
-        await reverbEditor()
-        await saturatorEditor()
-        await limiterEditor()
+        // A track of its own with a known signal (earlier steps of the full run edit the session's clips): 220 Hz
+        // bursts at −12 dBFS, 300 ms on and 300 ms off, for four seconds, so dynamics, repeats and tails all show.
+        let url = workdir.appendingPathComponent("Editor Bursts.wav")
+        let rate = s.engine.sampleRate
+        if let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2),
+           let file = try? AVAudioFile(forWriting: url, settings: format.settings),
+           let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(rate * 4)) {
+            buffer.frameLength = buffer.frameCapacity
+            for i in 0..<Int(buffer.frameLength) {
+                let t = Double(i) / rate, on = t.truncatingRemainder(dividingBy: 0.6) < 0.3
+                let v = Float(on ? 0.25 * sin(2 * Double.pi * 220 * t) : 0)
+                buffer.floatChannelData![0][i] = v; buffer.floatChannelData![1][i] = v
+            }
+            try? file.write(from: buffer)
+        }
+        let before = Set(s.tracks.map(\.id))
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in s.importFiles([url]) { done.resume() } }
+        _ = await waitUntil { self.s.tracks.contains { !before.contains($0.id) } }
+        guard let track = s.tracks.first(where: { !before.contains($0.id) && !$0.isInstrument })?.id else { return check(false, "editor tests: a track with a known signal") }
+        defer { s.removeTrack(track) }
+        for t in s.tracks where t.id != track && t.solo { s.setSolo(t.id, false) }
+        await compressorEditor(track)
+        await channelEQEditor(track)
+        await delayEditor(track)
+        await reverbEditor(track)
+        await saturatorEditor(track)
+        await limiterEditor(track)
+    }
+
+    /// Plays from the start of `track`'s first clip (earlier steps of the full run move clips, so 0 can be silence).
+    func playFromFirstClip(_ track: DalnokTrackId) {
+        let start = s.track(track)?.clips.map(\.start).min() ?? 0
+        s.engine.seek(start)
+        s.engine.play()
     }
 
     /// Writes a view to the run folder at 2× (editor snapshots for review).
@@ -27,10 +56,9 @@ extension SelfTest {
         try? rep.representation(using: .png, properties: [:])?.write(to: workdir.appendingPathComponent(name))
     }
 
-    private func compressorEditor() async {
+    private func compressorEditor(_ track: DalnokTrackId) async {
         typealias P = CompressorParams
         let e = s.engine, h = e.handle
-        guard let track = s.tracks.first(where: { !$0.isInstrument && !$0.isBus })?.id else { return check(false, "compressor editor: an audio track") }
         w.headers.select(track)
         let slot = (try? s.addPlugin(track, path: "dalnok:compressor")) ?? 0
         guard slot != 0 else { return check(false, "Dalnok Compressor inserts") }
@@ -112,7 +140,7 @@ extension SelfTest {
         dalnok_plugin_set_parameter(h, slot, P.threshold.id, P.normalized(P.threshold, -50))
         dalnok_plugin_set_parameter(h, slot, P.ratio.id, P.normalized(P.ratio, 10))
         editor.setEditorActive(true)
-        e.seek(0); e.play()
+        playFromFirstClip(track)
         let compressed = await waitUntil(timeout: 4) { editor.reduction > 1 && editor.history.readings.count > 3 && !editor.transfer.trail.isEmpty }
         e.pause()
         check(compressed, String(format: "playing, the editor shows the processor's gain reduction (%.1f dB, %d readings, %d points)",
@@ -127,10 +155,9 @@ extension SelfTest {
         check(!editor.editorActive, "closing the window stops the editor polling")
     }
 
-    private func channelEQEditor() async {
+    private func channelEQEditor(_ track: DalnokTrackId) async {
         typealias P = ChannelEQParams
         let e = s.engine, h = e.handle
-        guard let track = s.tracks.first(where: { !$0.isInstrument && !$0.isBus })?.id else { return check(false, "EQ editor: an audio track") }
         w.headers.select(track)
         let slot = (try? s.addPlugin(track, path: "dalnok:channel-eq")) ?? 0
         guard slot != 0 else { return check(false, "Dalnok Channel EQ inserts") }
@@ -203,7 +230,7 @@ extension SelfTest {
         _ = editor.keys[3].accessibilityPerformPress()
         // Live spectrum while playing.
         editor.setEditorActive(true)
-        e.seek(0); e.play()
+        playFromFirstClip(track)
         let measured = await waitUntil(timeout: 4) { editor.screen.spectrum != nil }
         e.pause()
         check(measured, "playing, the screen shows the measured output spectrum")
@@ -234,10 +261,9 @@ extension SelfTest {
         return bad
     }
 
-    func delayEditor() async {
+    func delayEditor(_ track: DalnokTrackId) async {
         typealias P = DelayParams
         let e = s.engine, h = e.handle
-        guard let track = s.tracks.first(where: { !$0.isInstrument && !$0.isBus })?.id else { return check(false, "delay editor: an audio track") }
         w.headers.select(track)
         let slot = (try? s.addPlugin(track, path: "dalnok:delay")) ?? 0
         guard slot != 0 else { return check(false, "Dalnok Delay inserts") }
@@ -289,7 +315,7 @@ extension SelfTest {
         check(editor.pingPong.isOn && view.settings.pingPong && view.settings.list.dropFirst().first?.right == true, "the ping pong key switches the pattern to alternate")
         _ = editor.pingPong.accessibilityPerformPress()
         editor.setEditorActive(true)
-        e.seek(0); e.play()
+        playFromFirstClip(track)
         let heard = await waitUntil(timeout: 4) { editor.output.recentPeak > -60 }
         e.pause()
         check(heard, String(format: "playing, the output screen shows the plug-in's measured level (%.0f dB)", editor.output.recentPeak))
@@ -300,10 +326,9 @@ extension SelfTest {
 }
 
 extension SelfTest {
-    func reverbEditor() async {
+    func reverbEditor(_ track: DalnokTrackId) async {
         typealias P = ReverbParams
         let e = s.engine, h = e.handle
-        guard let track = s.tracks.first(where: { !$0.isInstrument && !$0.isBus })?.id else { return check(false, "reverb editor: an audio track") }
         w.headers.select(track)
         let slot = (try? s.addPlugin(track, path: "dalnok:reverb")) ?? 0
         guard slot != 0 else { return check(false, "Dalnok Reverb inserts") }
@@ -342,7 +367,7 @@ extension SelfTest {
         check(abs(editor.plain(P.decay) / d0 - 2) < 0.05 && editor.plain(P.size) > s0 + 15,
               String(format: "dragging up doubles the decay (%.2f → %.2f s) and enlarges the space (%.0f → %.0f%%)", d0, editor.plain(P.decay), s0, editor.plain(P.size)))
         editor.setEditorActive(true)
-        e.seek(0); e.play()
+        playFromFirstClip(track)
         let rang = await waitUntil(timeout: 4) { (editor.tail.output.last ?? -90) > -70 && editor.tail.output.count > 5 }
         e.pause()
         check(rang, String(format: "playing, the tail screen shows the measured output (%.0f dB)", editor.tail.output.last ?? -90))
@@ -353,10 +378,9 @@ extension SelfTest {
 }
 
 extension SelfTest {
-    func saturatorEditor() async {
+    func saturatorEditor(_ track: DalnokTrackId) async {
         typealias P = SaturatorParams
         let e = s.engine, h = e.handle
-        guard let track = s.tracks.first(where: { !$0.isInstrument && !$0.isBus })?.id else { return check(false, "saturator editor: an audio track") }
         w.headers.select(track)
         let slot = (try? s.addPlugin(track, path: "dalnok:saturator")) ?? 0
         guard slot != 0 else { return check(false, "Dalnok Saturator inserts") }
@@ -395,7 +419,7 @@ extension SelfTest {
         view.mouseUp(with: at(.leftMouseUp, 100))
         check(abs(editor.plain(P.drive) - (d0 + 6)) < 0.2, String(format: "dragging the curve up adds drive (%.1f → %.1f dB)", d0, editor.plain(P.drive)))
         editor.setEditorActive(true)
-        e.seek(0); e.play()
+        playFromFirstClip(track)
         let heard = await waitUntil(timeout: 4) { !editor.curve.samples.isEmpty && editor.harmonics.settings.measured }
         e.pause()
         check(heard, "playing, measured samples sit on the curve and the harmonics follow the input level")
@@ -406,10 +430,9 @@ extension SelfTest {
 }
 
 extension SelfTest {
-    func limiterEditor() async {
+    func limiterEditor(_ track: DalnokTrackId) async {
         typealias P = LimiterParams
         let e = s.engine, h = e.handle
-        guard let track = s.tracks.first(where: { !$0.isInstrument && !$0.isBus })?.id else { return check(false, "limiter editor: an audio track") }
         w.headers.select(track)
         let slot = (try? s.addPlugin(track, path: "dalnok:limiter")) ?? 0
         guard slot != 0 else { return check(false, "Dalnok Limiter inserts") }
@@ -440,7 +463,7 @@ extension SelfTest {
         dalnok_plugin_set_parameter(h, slot, P.gain.id, CompressorParams.normalized(P.gain, 18))
         dalnok_plugin_set_parameter(h, slot, P.ceiling.id, CompressorParams.normalized(P.ceiling, -6))
         editor.setEditorActive(true)
-        e.seek(0); e.play()
+        playFromFirstClip(track)
         let limiting = await waitUntil(timeout: 4) { editor.stairs.reduction > 1 && editor.stairs.outDb > -40 }
         var worst = -90.0
         for _ in 0..<10 { editor.tick(); worst = max(worst, editor.stairs.outDb); try? await Task.sleep(for: .milliseconds(30)) }
