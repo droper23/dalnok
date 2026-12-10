@@ -102,7 +102,7 @@ extension SelfTest {
         // The step response follows the processor's time constants: after one attack time constant, 63% of the depth.
         let env = editor.envelope
         let tau = env.settings.attackMs, depth = env.settings.depth
-        check(abs(env.reduction(at: tau) - depth * (1 - exp(-1))) < 1e-9 && env.reduction(at: env.windowMs) < env.reduction(at: env.windowMs * 0.6),
+        check(abs(env.reduction(at: tau) - depth * (1 - exp(-1))) < 1e-9 && env.reduction(at: env.windowMs) < 0.01 * env.reduction(at: env.onMs),
               "the step response falls with the attack and recovers with the release")
         // Live: compress the playing session hard and read the processor's own reduction into the screens.
         dalnok_plugin_set_parameter(h, slot, P.threshold.id, P.normalized(P.threshold, -50))

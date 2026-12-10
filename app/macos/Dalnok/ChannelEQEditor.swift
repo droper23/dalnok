@@ -65,7 +65,7 @@ final class ChannelEQEditor: NSView, NativePluginEditor {
             if dalnok_plugin_parameter(engine.handle, slot, Int32(i), &p) == DALNOK_OK { indexById[p.id] = Int32(i) }
         }
         for (i, band) in ChannelEQParams.bands.enumerated() {
-            let key = SpaceSwitch(title: band.short)
+            let key = SpaceSwitch(title: "\(i + 1) \(band.short)")
             key.lampColor = band.color
             key.identifier = NSUserInterfaceItemIdentifier("eq-band-\(i)")
             key.setAccessibilityLabel("Edit \(band.name)")
@@ -209,10 +209,10 @@ final class ChannelEQEditor: NSView, NativePluginEditor {
         place(screen, Self.screenRect.insetBy(dx: 6, dy: 6))
         let kw: CGFloat = 98, kgap: CGFloat = 4, kx = (Self.module.width - (kw * 8 + kgap * 7)) / 2
         for (i, k) in keys.enumerated() { place(k, CGRect(x: kx + CGFloat(i) * (kw + kgap), y: 344, width: kw, height: SpaceSwitch.size.height)) }
-        place(onSwitch, CGRect(x: 60, y: 428, width: SpaceSwitch.size.width, height: SpaceSwitch.size.height))
+        place(onSwitch, CGRect(x: 110, y: 428, width: SpaceSwitch.size.width, height: SpaceSwitch.size.height))
         let size = SpaceDial.size
         for (i, d) in dials.enumerated() {
-            let x: CGFloat = i == 3 ? Self.module.width - 70 - size.width : 230 + CGFloat(i) * 120
+            let x: CGFloat = i == 3 ? Self.module.width - 90 - size.width : 250 + CGFloat(i) * 110
             place(d, CGRect(x: x, y: 394, width: size.width, height: size.height))
         }
     }
@@ -226,13 +226,17 @@ final class ChannelEQEditor: NSView, NativePluginEditor {
         Space.plastic(ctx, Space.rounded(CGRect(origin: .zero, size: Self.module), 26))
         Space.text("CHANNEL EQ", CGRect(x: 28, y: 22, width: 300, height: 22), font: Space.font(15, .regular), color: Space.ink, align: .left, kern: 4)
         let b = ChannelEQParams.bands[selected]
-        Space.text(b.name.uppercased(), CGRect(x: Self.module.width - 330, y: 24, width: 280, height: 18), font: Space.font(10, .bold),
-                   color: Space.inkDim, align: .right, kern: 1.5)
+        if screen.handles.indices.contains(selected) {
+            let hd = screen.handles[selected]
+            let q = ChannelEQParams.q(value(b.base + 3))
+            let hz = hd.hz >= 1000 ? String(format: "%.2f kHz", hd.hz / 1000) : String(format: "%.0f Hz", hd.hz)
+            let text = "\(selected + 1) \(b.name.uppercased())  ·  \(hz)" + (b.cut ? "" : String(format: "  ·  %+.1f dB", hd.db)) + String(format: "  ·  Q %.2f", q)
+            Space.text(text, CGRect(x: Self.module.width - 470, y: 24, width: 420, height: 18), font: Space.mono(11), color: hd.on ? Space.ink : Space.inkDim, align: .right)
+        }
         Space.lamp(ctx, CGPoint(x: Self.module.width - 34, y: 33), b.color, lit: screen.handles.indices.contains(selected) && screen.handles[selected].on)
         Space.plinth(ctx, Space.rounded(Self.screenRect.insetBy(dx: -6, dy: -6), 16))
         let glass = Space.rounded(Self.screenRect, 10)
-        Space.glass(ctx, glass)
-        Space.glassShine(ctx, glass)
+        Space.glass(ctx, glass) // no reflection on the data screen
         for (d, _) in zip(dials, dialIds) {
             let f = d.frame, x = (f.minX - origin.x) / scale, wide = f.width / scale
             Space.text(d.valueText(), CGRect(x: x - 14, y: 394 + SpaceDial.size.height - 1, width: wide + 28, height: 13), font: Space.mono(9.5),
@@ -301,6 +305,7 @@ final class EQScreen: NSView {
             ctx.saveGState(); ctx.addPath(area); ctx.clip()
             ctx.drawLinearGradient(Space.gradient([Space.ice.withAlphaComponent(0.16), Space.ice.withAlphaComponent(0.02)]), start: .zero, end: CGPoint(x: 0, y: h), options: [])
             ctx.restoreGState()
+            Space.text("OUTPUT SPECTRUM · RELATIVE", CGRect(x: 0, y: 4, width: w - 6, height: 10), font: Space.font(7.5, .bold), color: Space.ice.withAlphaComponent(0.6), align: .right, kern: 1)
         }
         // The processor's response.
         if response.count == Self.frequencies.count {

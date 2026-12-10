@@ -94,7 +94,7 @@ final class CompressorEditor: NSView, NativePluginEditor {
             dials.append((id, d))
         }
         for (id, title, help) in [(P.autoGain, "AUTO GAIN", "Auto Gain: adds back what the curve takes from a full-scale signal"),
-                                  (P.detection, "RMS", "Detection: RMS (on) follows loudness; Peak (off) catches every transient"),
+                                  (P.detection, "RMS DETECT", "Detection: RMS (on) follows loudness; Peak (off) catches every transient"),
                                   (P.keyFilter, "SC FILTER", "Side-chain filter: high-pass the detector so bass doesn't pump the mix"),
                                   (P.keyListen, "LISTEN", "Listen to the detector signal (what the compressor hears)")] {
             let s = SpaceSwitch(title: title)
@@ -189,6 +189,7 @@ final class CompressorEditor: NSView, NativePluginEditor {
         envelope.settings = .init(attackMs: plain(P.attack), releaseMs: plain(P.release), depth: -P.curve(t + 12, threshold: t, ratio: r, knee: k))
         for (id, d) in dials where !d.dragging { d.value = parameter(id)?.value ?? d.value }
         for (id, s) in switches { s.isOn = on(id) }
+        for (id, d) in dials where id == P.keyFilterFreq.id { d.alphaValue = on(P.keyFilter) ? 1 : 0.45 } // only matters while the filter is on
         transfer.setAccessibilityValue(String(format: "threshold %.1f dB, ratio %.1f to 1, knee %.0f dB", t, r, k))
         needsDisplay = true // the value readouts
     }
@@ -231,13 +232,12 @@ final class CompressorEditor: NSView, NativePluginEditor {
         Space.text("COMPRESSOR", CGRect(x: 28, y: 22, width: 300, height: 22), font: Space.font(15, .regular), color: Space.ink, align: .left, kern: 4)
         let working = reduction >= 0.5
         Space.lamp(ctx, CGPoint(x: Self.module.width - 34, y: 33), Space.orange, lit: working, intensity: CGFloat(min(1, 0.4 + reduction / 10)))
-        Space.text(working ? String(format: "−%.1f dB", reduction) : "BELOW THRESHOLD", CGRect(x: Self.module.width - 260, y: 24, width: 210, height: 18),
+        Space.text(working ? String(format: "GR −%.1f dB", reduction) : "BELOW THRESHOLD", CGRect(x: Self.module.width - 260, y: 24, width: 210, height: 18),
                    font: working ? Space.mono(13) : Space.font(9, .bold), color: working ? Space.ink : Space.inkDim, align: .right, kern: working ? 0 : 1.5)
         for (r, title) in [(Self.transferRect, "TRANSFER"), (Self.historyRect, "GAIN REDUCTION · 4 s"), (Self.envelopeRect, "STEP RESPONSE")] {
             Space.plinth(ctx, Space.rounded(r.insetBy(dx: -6, dy: -6), 16))
             let glass = Space.rounded(r, 10)
-            Space.glass(ctx, glass, glow: Space.orange, glowLevel: working && title.hasPrefix("GAIN") ? 0.5 : 0)
-            Space.glassShine(ctx, glass)
+            Space.glass(ctx, glass) // no reflection or glow on data screens: nothing drawn there may look like data
             _ = title
         }
         // Each dial's value under its name (the dials themselves carry only a picture).
@@ -408,32 +408,45 @@ final class CompressorEnvelopeView: NSView {
     private func describe() {
         setAccessibilityValue(String(format: "attack %.1f ms, release %.0f ms", settings.attackMs, settings.releaseMs))
     }
-    /// The window length: long enough to show both stages (attack ×5 then release ×5), at least 50 ms.
-    var windowMs: Double { max(50, (settings.attackMs * 5) / 0.6, (settings.releaseMs * 5) / 0.4) }
+    /// The signal is held for five attack time constants (99% of the way), then stops for five release constants.
+    var onMs: Double { settings.attackMs * 5 }
+    var windowMs: Double { onMs + settings.releaseMs * 5 }
     /// Reduction (dB, positive) at time `t` ms, as the processor's one-pole envelope produces it.
     func reduction(at t: Double) -> Double {
-        let on = windowMs * 0.6, d = settings.depth
-        if t <= on { return d * (1 - exp(-t / settings.attackMs)) }
-        let atRelease = d * (1 - exp(-on / settings.attackMs))
-        return atRelease * exp(-(t - on) / settings.releaseMs)
+        let d = settings.depth
+        if t <= onMs { return d * (1 - exp(-t / settings.attackMs)) }
+        return d * (1 - exp(-onMs / settings.attackMs)) * exp(-(t - onMs) / settings.releaseMs)
+    }
+    /// Two time scales side by side (attack on the left half, release on the right) so a 1 ms attack and a 2 s
+    /// release are both readable; each half is labelled with its own span.
+    func xPos(_ t: Double, _ w: CGFloat) -> CGFloat {
+        t <= onMs ? CGFloat(t / onMs) * w / 2 : w / 2 + CGFloat((t - onMs) / (windowMs - onMs)) * w / 2
     }
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
-        let w = bounds.width, h = bounds.height - 14, top: CGFloat = 16
-        let on = CGFloat(0.6) * w
-        ctx.setFillColor(Space.hex(0xffffff, 0.04).cgColor); ctx.fill(CGRect(x: 0, y: 0, width: on, height: h))
+        let w = bounds.width, h = bounds.height - 14, top: CGFloat = 18
+        ctx.setFillColor(Space.hex(0xffffff, 0.04).cgColor); ctx.fill(CGRect(x: 0, y: 0, width: w / 2, height: h))
+        ctx.setStrokeColor(Space.hex(0xffffff, 0.12).cgColor); ctx.setLineWidth(0.5)
+        ctx.move(to: CGPoint(x: w / 2, y: 0)); ctx.addLine(to: CGPoint(x: w / 2, y: h)); ctx.strokePath()
         let depth = max(settings.depth, 1)
+        func y(_ r: Double) -> CGFloat { top + CGFloat(r / depth) * (h - top - 4) }
         let path = CGMutablePath()
         for i in 0...200 {
-            let t = windowMs * Double(i) / 200
-            let p = CGPoint(x: CGFloat(i) / 200 * w, y: top + CGFloat(reduction(at: t) / depth) * (h - top - 4))
+            let t = i <= 100 ? onMs * Double(i) / 100 : onMs + (windowMs - onMs) * Double(i - 100) / 100
+            let p = CGPoint(x: xPos(t, w), y: y(reduction(at: t)))
             if i == 0 { path.move(to: p) } else { path.addLine(to: p) }
         }
         Space.glowStroke(ctx, path, Space.blue, width: 1.6, bloom: 0.7)
+        // One time constant into each stage: 63% of the way.
+        for t in [settings.attackMs, onMs + settings.releaseMs] {
+            let p = CGPoint(x: xPos(t, w), y: y(reduction(at: t)))
+            ctx.setStrokeColor(Space.ice.withAlphaComponent(0.6).cgColor); ctx.setLineWidth(1)
+            ctx.move(to: CGPoint(x: p.x, y: p.y - 5)); ctx.addLine(to: CGPoint(x: p.x, y: p.y + 5)); ctx.strokePath()
+        }
         let font = Space.mono(8)
-        Space.text(String(format: "ATTACK %@", Self.ms(settings.attackMs)), CGRect(x: 6, y: h + 2, width: 140, height: 11), font: font, color: Space.ice, align: .left)
-        Space.text(String(format: "RELEASE %@", Self.ms(settings.releaseMs)), CGRect(x: on + 6, y: h + 2, width: 140, height: 11), font: font, color: Space.ice, align: .left)
-        Space.text("STEP RESPONSE · " + Self.ms(windowMs), CGRect(x: 0, y: 0, width: w - 4, height: 11), font: Space.font(8, .bold),
+        Space.text("ATTACK " + Self.ms(settings.attackMs) + "  ·  0–" + Self.ms(onMs), CGRect(x: 6, y: h + 2, width: w / 2 - 8, height: 11), font: font, color: Space.ice, align: .left)
+        Space.text("RELEASE " + Self.ms(settings.releaseMs) + "  ·  " + Self.ms(windowMs - onMs), CGRect(x: w / 2 + 6, y: h + 2, width: w / 2 - 8, height: 11), font: font, color: Space.ice, align: .left)
+        Space.text(String(format: "ENVELOPE MODEL · %.0f dB OVER THRESHOLD", 12.0), CGRect(x: 0, y: 2, width: w - 4, height: 11), font: Space.font(8, .bold),
                    color: Space.hex(0xffffff, 0.45), align: .right, kern: 1.2)
     }
     static func ms(_ v: Double) -> String { v >= 1000 ? String(format: "%.2f s", v / 1000) : v >= 10 ? String(format: "%.0f ms", v) : String(format: "%.1f ms", v) }
