@@ -123,7 +123,7 @@ extension MainWindowController {
             } else {
                 guard let device = recordingDevice else {
                     return recordingProblem("No audio input for recording",
-                        "Connect an audio interface or microphone, then choose it in Transport ▸ Recording Input.")
+                        "Connect an audio interface or microphone, then choose it in Audio ▸ Recording Input (or Settings ▸ Audio).")
                 }
                 for t in session.tracks where t.armed && !t.isInstrument && Int(t.inputChannel) >= device.channels {
                     return recordingProblem("Input not available",

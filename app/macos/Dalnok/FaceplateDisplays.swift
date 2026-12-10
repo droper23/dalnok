@@ -176,7 +176,9 @@ enum FaceplateDisplay {
 
     static func text(_ s: String, at rect: CGRect, font: NSFont, color: NSColor, align: NSTextAlignment = .center) {
         let para = NSMutableParagraphStyle(); para.alignment = align
-        (s as NSString).draw(with: rect, options: [.usesLineFragmentOrigin], attributes: [.font: font, .foregroundColor: color, .paragraphStyle: para])
+        // Increase Contrast: scale legends and readouts drawn faint are drawn near full strength.
+        let ink = Theme.increaseContrast ? color.withAlphaComponent(min(1, color.alphaComponent * 1.6 + 0.15)) : color
+        (s as NSString).draw(with: rect, options: [.usesLineFragmentOrigin], attributes: [.font: font, .foregroundColor: ink, .paragraphStyle: para])
     }
 }
 

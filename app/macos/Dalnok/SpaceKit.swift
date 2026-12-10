@@ -65,9 +65,21 @@ enum Space {
         ctx.addPath(ring); ctx.setFillColor(NSColor.black.cgColor); ctx.fillPath(using: .evenOdd)
         ctx.restoreGState()
     }
+    /// The font itself when it has a glyph for every character, else the system face at the same size and weight.
+    /// (Stepped dials show note names such as "C♯"; the monospaced face has no ♯, and leaving the substitution to
+    /// CoreText's cascade while drawing aborted the app intermittently on macOS 27.)
+    static func covering(_ s: String, _ font: NSFont) -> NSFont {
+        let units = Array(s.utf16)
+        guard !units.isEmpty else { return font }
+        var glyphs = [CGGlyph](repeating: 0, count: units.count)
+        if CTFontGetGlyphsForCharacters(font as CTFont, units, &glyphs, units.count) { return font }
+        let weight = (font.fontDescriptor.object(forKey: .traits) as? [NSFontDescriptor.TraitKey: Any])?[.weight] as? CGFloat ?? 0
+        return .systemFont(ofSize: font.pointSize, weight: NSFont.Weight(weight))
+    }
     static func text(_ s: String, _ rect: CGRect, font: NSFont, color: NSColor, align: NSTextAlignment = .center, kern: CGFloat = 0,
                      glow: NSColor? = nil) {
         let para = NSMutableParagraphStyle(); para.alignment = align; para.lineBreakMode = .byTruncatingTail
+        let font = covering(s, font)
         var attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color, .paragraphStyle: para, .kern: kern]
         if let glow { let sh = NSShadow(); sh.shadowColor = glow; sh.shadowBlurRadius = font.pointSize * 0.6; attrs[.shadow] = sh }
         let h = (s as NSString).size(withAttributes: attrs).height

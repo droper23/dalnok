@@ -376,8 +376,14 @@ final class Session {
     @discardableResult
     func addInstrumentTrack(_ name: String = "") -> DalnokTrackId { let id = dalnok_track_add_instrument(h, name); refresh(); return id }
     func setArmed(_ t: DalnokTrackId, _ on: Bool) {
-        if dalnok_track_set_armed(h, t, on) != DALNOK_OK { onMessage?("Can't change record arm while recording") }
+        if dalnok_track_set_armed(h, t, on) != DALNOK_OK { onMessage?("Can't change record arm while recording"); refresh(); return }
         refresh()
+        // The first time an audio track is armed with nothing monitoring its input, say why it's silent (once).
+        if on, let track = track(t), !track.isInstrument, !track.isBus, !track.inputMonitor, !MainWindowController.inputMonitoring,
+           !UserDefaults.standard.bool(forKey: "armMonitorHintShown") {
+            UserDefaults.standard.set(true, forKey: "armMonitorHintShown")
+            onMessage?("Armed. You won't hear your input until you turn on I (input monitor) on the track; use headphones to avoid feedback")
+        }
     }
     func setInput(_ t: DalnokTrackId, _ channel: Int32) { dalnok_track_set_input(h, t, channel); refresh() }
     func setInputStereo(_ t: DalnokTrackId, _ on: Bool) { dalnok_track_set_input_stereo(h, t, on); refresh() }

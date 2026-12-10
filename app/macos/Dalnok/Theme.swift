@@ -203,16 +203,31 @@ enum Theme {
     static var lcd: NSColor { tone(\.lcd) }           // position display well
     static var well: NSColor { tone(\.well) }         // recessed grooves
     /// A mark over any surface: white on dark themes, ink on light ones (scaled so the same call reads alike).
-    static func ink(_ alpha: CGFloat) -> NSColor { hex(palette.ink, min(1, alpha * (isLight ? 1.6 : 1))) }
+    /// Increase Contrast strengthens every such mark (labels, rules, outlines), most where they are faintest.
+    static func ink(_ alpha: CGFloat) -> NSColor { hex(palette.ink, min(1, boosted(alpha) * (isLight ? 1.6 : 1))) }
     /// A shadow or separator over any surface.
-    static func shade(_ alpha: CGFloat) -> NSColor { hex(palette.shade, isLight ? alpha * 0.4 : alpha) }
-    static var hairline: NSColor { ink(0.07) }
-    static var separator: NSColor { shade(0.55) }
-    static var gridMajor: NSColor { ink(0.06) }
-    static var gridMinor: NSColor { ink(0.025) }
+    static func shade(_ alpha: CGFloat) -> NSColor { hex(palette.shade, boosted(isLight ? alpha * 0.4 : alpha)) }
+    private static func boosted(_ a: CGFloat) -> CGFloat { increaseContrast ? min(1, a * 1.6 + 0.04) : a }
+    static var hairline: NSColor { ink(increaseContrast ? 0.22 : 0.07) }
+    static var separator: NSColor { shade(increaseContrast ? 0.95 : 0.55) }
+    static var gridMajor: NSColor { ink(increaseContrast ? 0.13 : 0.06) }
+    static var gridMinor: NSColor { ink(increaseContrast ? 0.06 : 0.025) }
     static var text: NSColor { tone(\.text) }
-    static var textDim: NSColor { tone(\.textDim) }
-    static var textFaint: NSColor { tone(\.textFaint) }
+    static var textDim: NSColor { increaseContrast ? mix(\.textDim, \.text, 0.5) : tone(\.textDim) }
+    static var textFaint: NSColor { increaseContrast ? mix(\.textFaint, \.text, 0.45) : tone(\.textFaint) }
+
+    /// System Settings ▸ Accessibility ▸ Display ▸ Increase Contrast (DALNOK_INCREASE_CONTRAST=1 for captures and
+    /// tests): secondary text, rules and grid lines are drawn stronger in every look. Read at launch; the windows are
+    /// rebuilt when the setting changes (`AppDelegate.accessibilityDisplayChanged`).
+    nonisolated(unsafe) static var increaseContrast: Bool = // main thread only
+        ProcessInfo.processInfo.environment["DALNOK_INCREASE_CONTRAST"] == "1" || NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+    /// A palette tone moved `t` of the way toward another.
+    private static func mix(_ a: KeyPath<Palette, UInt32>, _ b: KeyPath<Palette, UInt32>, _ t: CGFloat) -> NSColor {
+        let x = palette[keyPath: a], y = palette[keyPath: b]
+        func c(_ v: UInt32, _ shift: UInt32) -> CGFloat { CGFloat((v >> shift) & 0xFF) / 255 }
+        func m(_ shift: UInt32) -> CGFloat { c(x, shift) + (c(y, shift) - c(x, shift)) * t }
+        return NSColor(srgbRed: m(16), green: m(8), blue: m(0), alpha: 1)
+    }
 
     // MARK: Reserved state colors (never used for tracks alone; always paired with form)
     static var accent: NSColor { tone(\.accent) }        // time display / brand

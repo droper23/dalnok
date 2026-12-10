@@ -5,6 +5,7 @@ import AppKit
 extension SelfTest {
     func visualFinish() {
         graphiteControllerChoice()
+        increaseContrastTokens()
 
         let stereo = StereoNeedleMeter(frame: CGRect(x: 0, y: 0, width: 160, height: 74))
         stereo.layoutSubtreeIfNeeded()
@@ -93,10 +94,28 @@ extension SelfTest {
         check(Faceplate.preferenceKeys.contains(key), "plug-in defaults include the controller style choice")
     }
 
+    /// Increase Contrast: secondary text reads at WCAG AA (4.5:1) on the look's panels and rules get stronger, in every look.
+    func increaseContrastTokens() {
+        func lum(_ c: NSColor) -> CGFloat {
+            let c = c.usingColorSpace(.sRGB) ?? c
+            func ch(_ v: CGFloat) -> CGFloat { v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+            return 0.2126 * ch(c.redComponent) + 0.7152 * ch(c.greenComponent) + 0.0722 * ch(c.blueComponent)
+        }
+        func ratio(_ a: NSColor, _ b: NSColor) -> CGFloat { let (x, y) = (lum(a), lum(b)); return (max(x, y) + 0.05) / (min(x, y) + 0.05) }
+        let was = Theme.increaseContrast
+        defer { Theme.increaseContrast = was }
+        Theme.increaseContrast = false
+        let normal = (ratio(Theme.textDim, Theme.panel), Theme.hairline.alphaComponent)
+        Theme.increaseContrast = true
+        let high = (ratio(Theme.textDim, Theme.panel), Theme.hairline.alphaComponent)
+        check(high.0 > normal.0 && high.0 >= 4.5 && high.1 > normal.1,
+              String(format: "Increase Contrast: dim text %.1f:1 → %.1f:1 on the panel, rules stronger", normal.0, high.0))
+    }
 }
 
 @MainActor
 private final class VisualFinishActionProbe: NSObject {
     var presses = 0
     @objc func press(_ sender: Any?) { presses += 1 }
+
 }
