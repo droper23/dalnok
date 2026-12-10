@@ -423,8 +423,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         if Self.showLibrary { library.load() }
         wireSidePanels()
         wireDevicePanelResize()
+        wireMixerResize()
         Atelier.unifyFonts(in: inspector)
-        mixerHeight = mixer.heightAnchor.constraint(equalToConstant: Self.showMixer ? MixerPanel.height : 0)
+        mixerHeight = mixer.heightAnchor.constraint(equalToConstant: Self.showMixer ? fittedMixerHeight() : 0)
         mixerHeight.isActive = true
         mixer.isHidden = !Self.showMixer
         mixer.onSelect = { [weak self] id in self?.headers.select(id) }
@@ -1966,6 +1967,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         if Self.showDevicePanel, devicePanelHeight.constant > 0, abs(devicePanelHeight.constant - bottomHeight) > 0.5 {
             devicePanelHeight.constant = bottomHeight
         }
+        refitMixer() // the mixer gives way to (or takes back) the bottom panel's height on a short window
     }
     /// Switches the bottom area to the clip editor or the device chain (opening it if closed).
     func setBottomMode(_ mode: BottomMode) {
@@ -2004,10 +2006,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         // The mixer too: an empty project has only the Master strip, which showed through beside the page.
         let mix = Self.showMixer && !empty
         if mix { mixer.isHidden = false; mixer.rebuild(); mixer.select(selectedTrack) }
-        if !animated || Motion.reduced { mixerHeight.constant = mix ? MixerPanel.height : 0; mixer.isHidden = !mix }
+        let mixH = mix ? fittedMixerHeight() : 0
+        if mix { mixer.applyHeight(mixH) }
+        if !animated || Motion.reduced { mixerHeight.constant = mixH; mixer.isHidden = !mix }
         else {
             let panel = mixer
-            Motion.panels({ self.mixerHeight.animator().constant = mix ? MixerPanel.height : 0 }, completion: {
+            Motion.panels({ self.mixerHeight.animator().constant = mixH }, completion: {
                 DispatchQueue.main.async { MainActor.assumeIsolated { if self.sidePanelsSuppressed == empty && !mix { panel.isHidden = true } } }
             })
         }
@@ -2062,6 +2066,37 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
             f.size.width = min(window.minSize.width, room.width)
             if f.maxX > room.maxX { f.origin.x = max(room.minX, room.maxX - f.width) }
             window.setFrame(f, display: true, animate: !Motion.reduced && adding > 0)
+        }
+    }
+    /// The least height the arrangement keeps (ruler plus about two tracks) when the mixer is fitted to the window.
+    static let arrangementFloor: CGFloat = 256
+    /// The mixer's height in this window: what the owner set, less what a short window (a 14-inch laptop with the
+    /// device panel open) needs for the arrangement, but never below the mixer's compact height.
+    func fittedMixerHeight() -> CGFloat {
+        let root = window?.contentView?.bounds.height ?? 0
+        let bottom = Self.showDevicePanel ? bottomHeight : 0
+        let room = root - Theme.transportHeight - Self.arrangementFloor - bottom
+        let h = root > 0 ? min(MixerPanel.height, room) : MixerPanel.height
+        return max(MixerPanel.heightRange.lowerBound, h)
+    }
+    /// Re-fits the open mixer after the window or the bottom panel changes size.
+    func refitMixer() {
+        guard mixerHeight != nil, Self.showMixer, !mixer.isHidden, !sidePanelsSuppressed else { return } // nil: still in init
+        let h = fittedMixerHeight()
+        if abs(mixerHeight.constant - h) > 0.5 { mixerHeight.constant = h }
+        mixer.applyHeight(h)
+    }
+    func windowDidResize(_ notification: Notification) { refitMixer() }
+    /// The mixer's top edge: drag to resize (the arrangement keeps its floor).
+    private func wireMixerResize() {
+        let edge = mixer.resizeEdge
+        edge.currentHeight = { [weak self] in self?.mixerHeight.constant ?? MixerPanel.height }
+        edge.onDrag = { [weak self] h in
+            guard let self, Self.showMixer else { return }
+            let spare = max(0, self.timeline.frame.height - Self.arrangementFloor + Theme.rulerHeight) + self.mixerHeight.constant
+            MixerPanel.height = min(h, max(MixerPanel.heightRange.lowerBound, spare))
+            self.mixerHeight.constant = self.fittedMixerHeight()
+            self.mixer.applyHeight(self.mixerHeight.constant)
         }
     }
     /// The device panel's top edge: drag to make it taller (more rows of controls, a larger figure); the arrangement
@@ -2471,12 +2506,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         let show = Self.showMixer
         if show { mixer.isHidden = false; mixer.rebuild(); mixer.select(selectedTrack) }
         let panel = mixer
+        let target = show ? fittedMixerHeight() : 0
+        if show { mixer.applyHeight(target) }
         if Motion.reduced { // no animation (and nothing waits on the display, which may be asleep)
-            mixerHeight.constant = show ? MixerPanel.height : 0
+            mixerHeight.constant = target
             mixer.isHidden = !show
             return
         }
-        Motion.panels({ mixerHeight.animator().constant = show ? MixerPanel.height : 0 }, completion: {
+        Motion.panels({ mixerHeight.animator().constant = target }, completion: {
             DispatchQueue.main.async { if !show { panel.isHidden = true } }
         })
     }

@@ -7,7 +7,28 @@ import DalnokEngine
 
 @MainActor
 final class MixerPanel: NSView {
-    static let height: CGFloat = 360
+    /// The height the owner dragged the mixer to (its top edge resizes it; remembered). The window shows less when it
+    /// can't fit it and still keep the arrangement usable (`MainWindowController.fittedMixerHeight`).
+    static let heightRange: ClosedRange<CGFloat> = 236...560
+    static var height: CGFloat {
+        get { let h = UserDefaults.standard.double(forKey: "mixerHeight"); return h > 0 ? min(max(CGFloat(h), heightRange.lowerBound), heightRange.upperBound) : 360 }
+        set { UserDefaults.standard.set(Double(min(max(newValue, heightRange.lowerBound), heightRange.upperBound)), forKey: "mixerHeight") }
+    }
+    /// Below this the strips fold their sends and inserts away (the Inspector still has them) so the faders keep a
+    /// usable throw, and the console master drops its needle meter.
+    static let compactBelow: CGFloat = 300
+    /// The height the strips are laid out for now.
+    private(set) static var shownHeight: CGFloat = height
+    var isCompact: Bool { Self.shownHeight < Self.compactBelow }
+    /// The top edge: drag to resize.
+    let resizeEdge = HeightResizeEdge()
+    /// Lays the strips out for a new panel height (dragging, or the window fitting the panel).
+    func applyHeight(_ h: CGFloat) {
+        guard h > 0, abs(h - Self.shownHeight) > 0.5 || strips.contains(where: { $0.laidOutHeight != h }) else { return }
+        Self.shownHeight = h
+        strips.forEach { $0.applyHeight(h) }
+        master.applyCompact(h < Self.compactBelow)
+    }
     let session: Session
     private(set) var strips: [ChannelStrip] = []
     private let scroll = NSScrollView()
@@ -65,6 +86,13 @@ final class MixerPanel: NSView {
             doc.widthAnchor.constraint(greaterThanOrEqualTo: stack.widthAnchor),
             doc.widthAnchor.constraint(greaterThanOrEqualTo: scroll.contentView.widthAnchor),
         ])
+        resizeEdge.toolTip = "Drag to resize the mixer"
+        addSubview(resizeEdge)
+        NSLayoutConstraint.activate([
+            resizeEdge.leadingAnchor.constraint(equalTo: leadingAnchor), resizeEdge.trailingAnchor.constraint(equalTo: trailingAnchor),
+            resizeEdge.topAnchor.constraint(equalTo: topAnchor), resizeEdge.heightAnchor.constraint(equalToConstant: 5),
+        ])
+        master.applyCompact(isCompact)
         setAccessibilityLabel("Mixer")
     }
     required init?(coder: NSCoder) { fatalError() }
@@ -327,14 +355,12 @@ final class ChannelStrip: NSView {
         }
         NSLayoutConstraint.activate([
             widthAnchor.constraint(equalToConstant: Self.width),
-            heightAnchor.constraint(equalToConstant: MixerPanel.height - 18),
             output.topAnchor.constraint(equalTo: topAnchor, constant: 6),
             output.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4),
             output.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
             routingScroll.topAnchor.constraint(equalTo: output.bottomAnchor, constant: 4),
             routingScroll.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4),
             routingScroll.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
-            routingScroll.heightAnchor.constraint(equalToConstant: 68),
             panLabel.topAnchor.constraint(equalTo: routingScroll.bottomAnchor, constant: 2),
             panLabel.centerXAnchor.constraint(equalTo: centerXAnchor),
             pan.topAnchor.constraint(equalTo: panLabel.bottomAnchor, constant: 1),
@@ -357,9 +383,24 @@ final class ChannelStrip: NSView {
             name.leadingAnchor.constraint(equalTo: scribble.leadingAnchor, constant: 4),
             name.trailingAnchor.constraint(equalTo: scribble.trailingAnchor, constant: -4),
         ])
+        heightConstraint.isActive = true
+        routingHeight.isActive = true
+        applyHeight(MixerPanel.shownHeight)
         setAccessibilityElement(false)
     }
     required init?(coder: NSCoder) { fatalError() }
+
+    private lazy var heightConstraint = heightAnchor.constraint(equalToConstant: MixerPanel.shownHeight - 18)
+    private lazy var routingHeight = routingScroll.heightAnchor.constraint(equalToConstant: 68)
+    private(set) var laidOutHeight: CGFloat = 0
+    /// The strip at a panel height: short panels fold the sends/inserts away (they stay in the Inspector).
+    func applyHeight(_ panel: CGFloat) {
+        laidOutHeight = panel
+        heightConstraint.constant = panel - 18
+        let compact = panel < MixerPanel.compactBelow
+        routingHeight.constant = compact ? 0 : 68
+        routingScroll.isHidden = compact
+    }
 
     override func draw(_ dirtyRect: NSRect) {
         switch Theme.look.mixer {
@@ -639,6 +680,13 @@ final class MasterStrip: NSView {
         ])
     }
     required init?(coder: NSCoder) { fatalError() }
+    private lazy var needleHeight = needle.constraints.first { $0.firstAttribute == .height && $0.secondItem == nil }
+    /// A short mixer: the console's needle meter steps aside so the fader keeps its throw.
+    func applyCompact(_ compact: Bool) {
+        guard Theme.look.consoleMixer else { return }
+        needle.isHidden = compact
+        needleHeight?.constant = compact ? 0 : 74
+    }
     @objc private func resetLoudness() { onResetLoudness?(); setLoudness(nil) }
     /// Shows a reading (nil: nothing measured yet). Values are LUFS / dBTP, -infinity when there is none.
     func setLoudness(_ r: DalnokLoudness?) {
