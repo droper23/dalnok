@@ -10,6 +10,7 @@ extension SelfTest {
         await compressorEditor()
         await channelEQEditor()
         await delayEditor()
+        await reverbEditor()
     }
 
     /// Writes a view to the run folder at 2× (editor snapshots for review).
@@ -293,6 +294,59 @@ extension SelfTest {
         saveView(editor, "delay-editor.png")
         pw.window?.close()
         check(!editor.editorActive, "closing the window stops the Delay polling")
+    }
+}
+
+extension SelfTest {
+    func reverbEditor() async {
+        typealias P = ReverbParams
+        let e = s.engine, h = e.handle
+        guard let track = s.tracks.first(where: { !$0.isInstrument && !$0.isBus })?.id else { return check(false, "reverb editor: an audio track") }
+        w.headers.select(track)
+        let slot = (try? s.addPlugin(track, path: "dalnok:reverb")) ?? 0
+        guard slot != 0 else { return check(false, "Dalnok Reverb inserts") }
+        defer { s.removePlugin(track, slot) }
+        let bad = mappingMismatches(slot, [P.predelay, P.decay, P.size, P.damping, P.lowCut, P.width, P.mix])
+        check(bad.isEmpty, "the Reverb editor maps every parameter as the engine does (\(bad.prefix(3)))")
+        // The network's arithmetic: a line keeps exactly what makes −60 dB in the decay time; lows ring for Decay,
+        // damped highs for less.
+        let line = 50.0, t60 = 2.0, passes = t60 * 1000 / line
+        check(abs(20 * log10(pow(P.passGain(lineMs: line, t60: t60), passes)) + 60) < 1e-6, "each line's gain gives −60 dB over the decay time")
+        let low = P.decay(at: 30, t60: 2, dampingHz: 6000, size: 60, rate: 48_000), high = P.decay(at: 12_000, t60: 2, dampingHz: 6000, size: 60, rate: 48_000)
+        check(abs(low - 2) < 0.02 && high < 1.5, String(format: "decay is %.2f s in the lows and %.2f s at 12 kHz with 6 kHz damping", low, high))
+        check(abs(P.lineMs(size: 100)[7] - 73.1 * 1.6) < 1e-9 && abs(P.lineMs(size: 0)[0] - 29.7 * 0.4) < 1e-9, "Size scales the line lengths 0.4× to 1.6×")
+
+        w.openPluginWindow(track: track, slot: slot)
+        guard let pw = w.pluginWindows[slot], let editor = pw.builtinEditor as? ReverbEditor else { return check(false, "the Reverb's window shows its own editor") }
+        defer { pw.window?.close() }
+        editor.layoutSubtreeIfNeeded()
+        check(editor.dials.count == 7 && editor.dials.allSatisfy { editor.bounds.contains($0.view.frame) } && editor.space.settings.lines.count == 8,
+              "seven dials fit and the space shows eight lines")
+        pw.window?.setContentSize(CGSize(width: 640, height: 420)); editor.layoutSubtreeIfNeeded()
+        check(editor.dials.allSatisfy { editor.bounds.contains($0.view.frame) }, "and the minimum size")
+        pw.window?.setContentSize(ReverbEditor.preferredSize); editor.layoutSubtreeIfNeeded()
+        // Dragging the decay screen up lengthens the decay; the space up makes it larger.
+        let d0 = editor.plain(P.decay), s0 = editor.plain(P.size)
+        for (view, dy) in [(editor.decay as NSView, -100.0), (editor.space as NSView, -50.0)] as [(NSView, CGFloat)] {
+            func at(_ type: NSEvent.EventType, _ y: CGFloat) -> NSEvent {
+                NSEvent.mouseEvent(with: type, location: view.convert(CGPoint(x: view.bounds.midX, y: y), to: nil), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                   windowNumber: view.window?.windowNumber ?? 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+            }
+            let y0 = view.bounds.midY
+            view.mouseDown(with: at(.leftMouseDown, y0))
+            for k in 1...5 { view.mouseDragged(with: at(.leftMouseDragged, y0 + dy * CGFloat(k) / 5)) }
+            view.mouseUp(with: at(.leftMouseUp, y0 + dy))
+        }
+        check(abs(editor.plain(P.decay) / d0 - 2) < 0.05 && editor.plain(P.size) > s0 + 15,
+              String(format: "dragging up doubles the decay (%.2f → %.2f s) and enlarges the space (%.0f → %.0f%%)", d0, editor.plain(P.decay), s0, editor.plain(P.size)))
+        editor.setEditorActive(true)
+        e.seek(0); e.play()
+        let rang = await waitUntil(timeout: 4) { (editor.tail.output.last ?? -90) > -70 && editor.tail.output.count > 5 }
+        e.pause()
+        check(rang, String(format: "playing, the tail screen shows the measured output (%.0f dB)", editor.tail.output.last ?? -90))
+        saveView(editor, "reverb-editor.png")
+        pw.window?.close()
+        check(!editor.editorActive, "closing the window stops the Reverb polling")
     }
 }
 

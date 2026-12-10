@@ -25,6 +25,8 @@ enum BuiltinEditors {
                                    minimumSize: CGSize(width: 660, height: 440), make: ChannelEQEditor.init),
         "delay": Registration(preferredSize: DelayEditor.preferredSize,
                               minimumSize: CGSize(width: 640, height: 420), make: DelayEditor.init),
+        "reverb": Registration(preferredSize: ReverbEditor.preferredSize,
+                               minimumSize: CGSize(width: 640, height: 420), make: ReverbEditor.init),
         "compressor": Registration(preferredSize: CompressorEditor.preferredSize,
                                    minimumSize: CGSize(width: 640, height: 420), make: CompressorEditor.init),
     ]
