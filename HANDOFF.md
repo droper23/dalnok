@@ -1,3 +1,19 @@
+# Handoff: Dalnok (latest: 2026-12-10, Claude, core evolution A2)
+
+**Read first:** `CURRENT_STATE.md` (top entry), `docs/core-development/a2-workflow-and-laptop.md`,
+`docs/core-development/queues.md` (Claude / Codex / Freebuff / Owner queues), then
+`docs/core-development/progress.md` and `plugin-integration-contract.md`.
+
+- Active branch/worktree: `feat/core-daw-evolution` at `/Users/derek/Projects/Code/DAW-core-evolution`
+  (main untouched; do not merge without the owner). Other worktrees: `../dalnok-studio-collection`
+  (`feat/studio-collection`, another agent's Drum Studio work, uncommitted, leave alone), `.claude/worktrees/parity`.
+- A2 commits: `05bf7be` edit bar, `91bc1b1` fitted mixer, `23d5a61` workspaces, `b15d8f3` Increase Contrast,
+  monitoring hint, dial-text crash fix. Full GUI matrix 12/12 PASS (`/tmp/dalnok-m2-st9`).
+- Verify: `swift build`; `scripts/dev/selftest-matrix.sh -j 4 -o <dir>` (run only one matrix at a time).
+- Plug-in undo/transactions remain unimplemented (Codex queue item 1). Don't add UI-level undo around them.
+
+---
+
 # Handoff: Dalnok (latest: 2026-11-17, Phases 2–4 session)
 
 ## 2026-11-17, visual audit (read first)

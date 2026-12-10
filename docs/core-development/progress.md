@@ -1,5 +1,9 @@
 # Core DAW evolution — resumable progress
 
+**2026-12-10:** Milestone A2 (edit bar, fitted mixer, workspaces, Increase Contrast) is committed and verified
+12/12. Read [A2](a2-workflow-and-laptop.md) and the per-agent [queues](queues.md) first; the sections below
+describe A0/A1.
+
 Updated 2026-12-09. Current priority: Milestone A1 visual finish and motion in all six looks.
 A0 (baseline/shared editor contract/compact native windows) is verified below.
 Branch `feat/core-daw-evolution`; worktree `/Users/derek/Projects/Code/DAW-core-evolution`.

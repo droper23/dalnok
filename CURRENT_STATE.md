@@ -1,9 +1,17 @@
 ---
-updated: 2026-12-09
+updated: 2026-12-10
 phase: Phases 1, 3 and 4 complete; 2 (power-loss test) and 5 in progress
 milestone: 0.4.0 released 2026-11-23 (four themes in six looks with their own figures, Library and Inspector, Settings in nine pages)
 ---
 # Current State
+
+## Latest (2026-12-10): editing bar, workspaces, 14-inch fit, Increase Contrast (A2)
+Arrangement edit bar (snap toggle, fixed/triplet grid, follow), a resizable mixer that folds and
+gives way on a short window so the arrangement keeps ~3 tracks, seven built-in workspaces plus
+saved ones (Window menu, ⌃⌘1–7), live Increase Contrast support, a first-arm monitoring hint, and
+a fix for an intermittent abort in guitar editor dial text. Full GUI matrix 12/12 PASS after all
+changes. No engine/API/schema change. Details, evidence and limits:
+[A2](docs/core-development/a2-workflow-and-laptop.md); next work per agent: [queues](docs/core-development/queues.md).
 
 ## Latest (2026-12-09): optional brushed-metal Graphite controllers
 Settings ▸ Appearance ▸ Graphite controllers now offers Digital (default) and Brushed Metal.

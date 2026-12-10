@@ -1,0 +1,53 @@
+# Agent task queues
+
+Updated 2026-12-10 (Claude, A2). Each item names its evidence and acceptance. Take an item by moving it to
+"In progress" with your agent name and date. Don't take items from another agent's queue without the owner.
+Source of most items: four independent A2 reviews (see [A2](a2-workflow-and-laptop.md)), verified against source.
+
+## Claude: design, creative interfaces, interaction architecture
+
+1. **Native editors for the core plug-ins** (Compressor first, then Channel EQ, Reverb, Delay, Saturator,
+   Limiter). Only the guitar plug-ins have native editors; the rest open generic Controls. Every display must
+   come from real data: `dalnok_plugin_response`, `dalnok_plugin_tap(_stereo)`, read-only meter parameters.
+   Accept: registered via `BuiltinEditors`, keyboard/VoiceOver names, `setEditorActive` stops polling,
+   self-test per editor, both rates.
+2. **Mixer strip gain staging:** numeric peak hold that latches and clears on click (⌥-click all); trim and Ø
+   on the strip (phase is in the Inspector only, `Inspector.swift:52`).
+3. **Insert picker:** "+ Insert" opens a searchable popover with Favorites/Recents (Library has both).
+4. **Track header automation:** per-track lane disclosure with parameter popup and Read/Touch/Latch chip
+   (automation lane choice is global today, from the View menu).
+5. **Piano roll:** scale highlight/lock, ghost notes from other clips on the track, fold to used notes.
+6. **Start page and first launch:** retitle cards ("Record Audio: guitar, mic" / "Play Virtual Instrument"),
+   inline input picker with a live meter, "Skip: use Graphite" on the look picker.
+7. **Look distinctness:** designer review says Warm Analog dark and Atelier dark are both warm brown with
+   amber; consider moving Atelier dark toward ink/indigo paper. Needs owner sign-off (subjective).
+8. **Arrangement under the panels:** snap the arrangement viewport to whole rows or fade the last row
+   (every hero capture cuts track 3 mid-row).
+9. **Fixed-grid drawing:** faint lines at the snap value when zoomed in.
+
+## Codex: DSP, algorithms, engine transactions, correctness
+
+1. **Plugin parameter/preset/module undo** — engine-owned gesture transactions (begin/update/end/cancel),
+   state snapshots on the control thread, Touch/Latch integration. Contract:
+   [plugin-integration-contract.md](plugin-integration-contract.md) ("Pending host transactions").
+2. **Plug-in parameter automation write** (Touch/Latch writes volume/pan only, `AutomationWriter.swift`).
+3. **Pre-roll and record-safe** (engine change, small).
+4. **Strip trim** parameter (pre-insert gain) if item Claude-2 goes ahead.
+5. **Ripple/shuffle edit modes** need engine edit commands if the edit bar grows an edit-mode popup.
+
+## Freebuff: bounded tests, docs, consistency
+
+1. Audit `site/parity.json` rows against source/tests (the VST3 row still lists automation/PDC as todo).
+2. Self-test: drag a clip with a fixed 1/4 grid and assert the start lands on a beat (the snap function is
+   tested directly; the drag path with a fixed grid isn't).
+3. Grep for symbol-only buttons without `accessibilityDescription`/labels and add them.
+4. Minimum text size: list every font below 8 pt (`FaceplateDisplays.swift:643,655,1126`, `Analog.swift:293`,
+   `Faceplate.swift:1286`, `PedalScreen.swift:73`) with a snapshot of each, for a Claude/owner decision.
+
+## Owner: subjective decisions, listening, hardware
+
+1. Try the edit bar, compact mixer and workspaces on the 14-inch display; say which workspaces you'd change.
+2. Turn on Increase Contrast (System Settings ▸ Accessibility ▸ Display) and look at your usual screens.
+3. Decide whether Atelier dark should move away from Warm Analog's brown/amber (queue item Claude-7).
+4. Still outstanding from A1: VoiceOver pass, live animation recording (compositor capture failed), Scarlett
+   loopback latency, MiniLab recording, listening checks.

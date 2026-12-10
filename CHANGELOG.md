@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- **Edit bar:** snap on/off, grid value (Adaptive, 1 bar to 1/32, triplets) and follow playhead in the corner above the track headers. View ▸ Snap to Grid (⌘4), Finer/Coarser Grid (⌘1/⌘2), Triplet Grid (⌘3), Adaptive Grid, Follow Playhead. Nudging uses the grid.
+- **Mixer height:** drag the mixer's top edge. A short mixer folds sends and inserts away; on a small window the mixer gives way to the bottom panel so the arrangement keeps room, and takes its height back afterwards.
+- **Workspaces:** Window ▸ Arrange, Record, Compose, Sound Design, Mix, Perform and Focus (⌃⌘1–7) set which panels are open and their sizes. Save your own with Save Workspace…; Reset Panel Sizes restores defaults.
+- **Increase Contrast:** Dalnok follows the macOS setting live; secondary text, rules, grid and plug-in display legends get stronger in every look.
+- The first time an audio track is armed with nothing monitoring it, Dalnok explains input monitoring once.
+- **Fixed:** an intermittent crash while drawing Guitar Studio and Guitar Tune dials showing note names (♯).
+
 - **Graphite controllers:** choose Digital or Brushed Metal in Settings ▸ Appearance. The persistent choice applies immediately; metal controllers restore machined knobs, engraved faceplates, illuminated switches and moving-coil meters.
 
 - **Visual finish:** Graphite uses quiet digital telemetry cards and persistent value arcs; Warm Analog gains aluminum faders, stereo analogue indicators and a session desk; Prism gains clearer optical materials, daylight meters, glass browser/palette/piano roll; Atelier gains engraved keys, table headers, dial ferrules and scroll rails.
