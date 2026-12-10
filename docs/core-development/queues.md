@@ -25,6 +25,11 @@ Source of most items: four independent A2 reviews (see [A2](a2-workflow-and-lapt
    (every hero capture cuts track 3 mid-row).
 9. **Fixed-grid drawing:** faint lines at the snap value when zoomed in.
 
+10. **A plug-in that fails to restore** (e.g. empty or corrupt state in the project) shows as an empty unit with a
+    dead Open button and no message. Show "couldn't load: <reason>" on the unit and in the status line.
+11. **Live checks in the other five looks** and live theme switching, with the A3 recording method
+    (`visual-finish.md`, update 2026-12-10).
+
 ## Codex: DSP, algorithms, engine transactions, correctness
 
 1. **Plugin parameter/preset/module undo** — engine-owned gesture transactions (begin/update/end/cancel),
@@ -55,5 +60,5 @@ Source of most items: four independent A2 reviews (see [A2](a2-workflow-and-lapt
 1. Try the edit bar, compact mixer and workspaces on the 14-inch display; say which workspaces you'd change.
 2. Turn on Increase Contrast (System Settings ▸ Accessibility ▸ Display) and look at your usual screens.
 3. Decide whether Atelier dark should move away from Warm Analog's brown/amber (queue item Claude-7).
-4. Still outstanding from A1: VoiceOver pass, live animation recording (compositor capture failed), Scarlett
+4. Still outstanding from A1: VoiceOver pass (live animation recording now works; see visual-finish.md), Scarlett
    loopback latency, MiniLab recording, listening checks.

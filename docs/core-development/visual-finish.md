@@ -184,3 +184,30 @@ Focused logs: `/tmp/dalnok-metal-final-focused`; metal interaction logs:
 `/tmp/dalnok-metal-plugins`. `scripts/bundle.sh` and strict code-signature verification pass.
 Reproduce with `scripts/dev/selftest-matrix.sh -j 2 -l 'graphite:dark' -r '48000 44100'`;
 run one matrix invocation at a time because concurrent invocations use identical process names.
+
+## Update 2026-12-10: live recording now works (unlocked display)
+
+`screencapture -v -l<window id>` recorded the Dalnok window with real OS input from `scripts/dev/drive.swift`
+(isolated app copy `Dalnok-Live`, own preferences and recovery folder, generated band project, Graphite Dark,
+1920×1049 window on a 60 Hz display). Measured from the video's own frame timestamps (75 Hz capture clock):
+
+- **Workspace switches** (⌃⌘5 Mix, ⌃⌘7 Focus, ⌃⌘1 Arrange, ⌃⌘3 Compose, ⌃⌘4 Sound Design, typed as real
+  keystrokes): each animates in 170–213 ms over 9–11 captured frames, change per frame rising then tapering (the
+  Motion ease-out). The longest gap between changed frames inside a transition is 26.7 ms, one display frame plus
+  capture jitter. The zero-change frames in between are the 75 Hz capture sampling a 60 Hz display, not stalls.
+- **While playing and switching workspaces:** the position display updated with a median gap of 13 ms and a
+  maximum of 40 ms. The capture itself never had a gap longer than 40 ms, so no UI stall longer than the capture
+  could resolve.
+- **Real clicks:** the edit bar's snap button toggled the preference 1 → 0 → 1 and its lit state.
+- **Real plug-in workflow:** + Add Plug-in → browser search → double-click inserted Dalnok Compressor → Open
+  showed the native editor. A real drag moved the threshold −20 → 0 dB and the ratio 4 → 6.2:1 while the curve,
+  the measured-point trail and the reduction history updated during playback.
+
+Clips: [workspaces](evidence/a3-live-workspaces.mp4), [compressor drag](evidence/a3-live-compressor-drag.mp4).
+Still not done: the other five looks live, theme switching live, device insertion/reorder motion, VoiceOver.
+
+Two incidents during the session, both mine and both confined to the isolated copy (nothing saved, nothing
+recorded): typed text reached the arrangement as single-key shortcuts because the command palette had not
+opened, and a hand-written project entry with empty plug-in state loaded as an empty unit. From now on, check
+the text target with a capture before typing. The app could also report a plug-in that failed to restore instead
+of showing an empty unit silently (queued).
