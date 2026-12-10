@@ -40,6 +40,8 @@ final class ClipEditorPanel: NSView {
     let gridPopup = RuledPopUpButton(frame: .zero, pullsDown: false)
     let strengthPopup = RuledPopUpButton(frame: .zero, pullsDown: false)
     let quantizeButton = LookButton(frame: .zero)
+    /// The scale guide for the piano rolls: a pull-down titled with the current scale.
+    let scalePopup = RuledPopUpButton(frame: .zero, pullsDown: true)
     let resizeEdge = HeightResizeEdge()
     static let barHeight: CGFloat = 28
     /// The editor's height (its top edge resizes it; remembered apart from the device chain's).
@@ -90,7 +92,13 @@ final class ClipEditorPanel: NSView {
         let q = NSTextField(labelWithString: "Q")
         q.font = Theme.ui(11, .semibold); q.textColor = Theme.textDim
         for v in [bar, roll, audio, placeholder] as [NSView] { v.translatesAutoresizingMaskIntoConstraints = false; addSubview(v) }
-        for v in [title, q, gridPopup, strengthPopup, quantizeButton, status] as [NSView] {
+        scalePopup.controlSize = .small
+        scalePopup.font = Theme.ui(11)
+        scalePopup.toolTip = "Scale guide: shade the notes outside a scale; Lock places new and moved notes in it"
+        scalePopup.setAccessibilityLabel("Scale guide")
+        NotificationCenter.default.addObserver(self, selector: #selector(buildScaleMenu), name: PianoScale.changed, object: nil)
+        buildScaleMenu()
+        for v in [title, q, gridPopup, strengthPopup, quantizeButton, scalePopup, status] as [NSView] {
             v.translatesAutoresizingMaskIntoConstraints = false; bar.addSubview(v)
         }
         self.quantizeLabel = q
@@ -106,7 +114,9 @@ final class ClipEditorPanel: NSView {
             gridPopup.widthAnchor.constraint(greaterThanOrEqualToConstant: 112), strengthPopup.widthAnchor.constraint(greaterThanOrEqualToConstant: 70),
             strengthPopup.leadingAnchor.constraint(equalTo: gridPopup.trailingAnchor, constant: 6), strengthPopup.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
             quantizeButton.leadingAnchor.constraint(equalTo: strengthPopup.trailingAnchor, constant: 6), quantizeButton.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
-            status.leadingAnchor.constraint(equalTo: quantizeButton.trailingAnchor, constant: 14), status.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
+            scalePopup.leadingAnchor.constraint(equalTo: quantizeButton.trailingAnchor, constant: 14), scalePopup.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
+            scalePopup.widthAnchor.constraint(greaterThanOrEqualToConstant: 128),
+            status.leadingAnchor.constraint(equalTo: scalePopup.trailingAnchor, constant: 14), status.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
             status.trailingAnchor.constraint(lessThanOrEqualTo: bar.trailingAnchor, constant: -170), // the Clip / Devices switch sits there
             roll.leadingAnchor.constraint(equalTo: leadingAnchor), roll.trailingAnchor.constraint(equalTo: trailingAnchor),
             roll.topAnchor.constraint(equalTo: bar.bottomAnchor), roll.bottomAnchor.constraint(equalTo: bottomAnchor),
@@ -123,6 +133,28 @@ final class ClipEditorPanel: NSView {
     }
     required init?(coder: NSCoder) { fatalError() }
     private var quantizeLabel: NSTextField?
+
+    /// Rebuilds the Scale pull-down (its first item is the title shown on the button).
+    @objc func buildScaleMenu() {
+        let menu = NSMenu()
+        menu.addItem(withTitle: "Scale: \(PianoScale.title)" + (PianoScale.lock && PianoScale.active ? " 🔒" : ""), action: nil, keyEquivalent: "")
+        func add(_ title: String, _ sel: Selector, tag: Int, on: Bool, to m: NSMenu) {
+            let it = NSMenuItem(title: title, action: sel, keyEquivalent: ""); it.target = self; it.tag = tag; it.state = on ? .on : .off; m.addItem(it)
+        }
+        add("No Scale", #selector(scaleChosen(_:)), tag: -1, on: !PianoScale.active, to: menu)
+        menu.addItem(.separator())
+        for (i, n) in PianoScale.names.enumerated() { add(n, #selector(scaleChosen(_:)), tag: i, on: PianoScale.mode == i, to: menu) }
+        menu.addItem(.separator())
+        let roots = NSMenuItem(title: "Root: \(PianoScale.roots[PianoScale.root])", action: nil, keyEquivalent: "")
+        roots.submenu = NSMenu(title: "Root")
+        for (i, r) in PianoScale.roots.enumerated() { add(r, #selector(rootChosen(_:)), tag: i, on: PianoScale.root == i, to: roots.submenu!) }
+        menu.addItem(roots)
+        add("Lock Notes to Scale", #selector(lockToggled(_:)), tag: 0, on: PianoScale.lock, to: menu)
+        scalePopup.menu = menu
+    }
+    @objc func scaleChosen(_ sender: NSMenuItem) { PianoScale.mode = sender.tag }
+    @objc func rootChosen(_ sender: NSMenuItem) { PianoScale.root = sender.tag }
+    @objc func lockToggled(_ sender: NSMenuItem) { PianoScale.lock.toggle() }
 
     override func draw(_ dirtyRect: NSRect) {
         Theme.panel.setFill(); bounds.fill()
@@ -181,6 +213,7 @@ final class ClipEditorPanel: NSView {
         audio.isHidden = c == nil || midi
         placeholder.isHidden = c != nil
         for v in [gridPopup, strengthPopup, quantizeButton, quantizeLabel].compactMap({ $0 }) as [NSView] { v.isHidden = c == nil }
+        scalePopup.isHidden = !midi // the scale guide is for notes
         if let c, let t = session.track(c.track) {
             let name = c.name
             title.stringValue = name.isEmpty || name == t.name ? t.name : "\(t.name): \(name)"

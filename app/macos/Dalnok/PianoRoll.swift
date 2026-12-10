@@ -67,6 +67,45 @@ final class PianoRollController: NSWindowController, NSWindowDelegate {
     }
 }
 
+/// The piano rolls' scale guide (a view setting, like the grid): rows outside the scale are shaded, and with Lock on,
+/// notes drawn or dragged land on the nearest degree. The scales and the nearest-degree rule (a tie goes down) are the
+/// engine's Scale Quantize, so the guide and that function always agree.
+@MainActor
+enum PianoScale {
+    static let changed = Notification.Name("DalnokPianoScaleChanged")
+    static let names = ["Major", "Minor", "Dorian", "Mixolydian", "Major Pentatonic", "Minor Pentatonic", "Harmonic Minor", "Blues"]
+    static let masks: [UInt16] = [0xAB5, 0x5AD, 0x6AD, 0x6B5, 0x295, 0x4A9, 0x9AD, 0x4E9] // engine.cpp kScales
+    static let roots = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"]
+    private static func post() { NotificationCenter.default.post(name: changed, object: nil) }
+    /// Index into `names`, or −1 for none.
+    static var mode: Int {
+        get { let v = UserDefaults.standard.object(forKey: "pianoScaleMode") as? Int ?? -1; return names.indices.contains(v) ? v : -1 }
+        set { UserDefaults.standard.set(newValue, forKey: "pianoScaleMode"); post() }
+    }
+    static var root: Int {
+        get { min(11, max(0, UserDefaults.standard.integer(forKey: "pianoScaleRoot"))) }
+        set { UserDefaults.standard.set(min(11, max(0, newValue)), forKey: "pianoScaleRoot"); post() }
+    }
+    static var lock: Bool {
+        get { UserDefaults.standard.bool(forKey: "pianoScaleLock") }
+        set { UserDefaults.standard.set(newValue, forKey: "pianoScaleLock"); post() }
+    }
+    static var active: Bool { mode >= 0 }
+    static var title: String { active ? "\(roots[root]) \(names[mode])" : "No Scale" }
+    static func contains(_ pitch: Int) -> Bool { !active || masks[mode] >> ((pitch - root + 120) % 12) & 1 == 1 }
+    /// The nearest pitch in the scale (a tie goes down), as Scale Quantize chooses it.
+    static func nearest(_ pitch: Int) -> Int {
+        guard active else { return pitch }
+        for d in 0...6 {
+            if pitch - d >= 0, contains(pitch - d) { return pitch - d }
+            if pitch + d <= 127, contains(pitch + d) { return pitch + d }
+        }
+        return pitch
+    }
+    /// The pitch a note drawn or dragged to `pitch` gets (in the scale only while Lock is on).
+    static func placed(_ pitch: Int) -> Int { lock ? nearest(pitch) : pitch }
+}
+
 @MainActor
 final class PianoRollView: NSView {
     let session: Session
@@ -139,6 +178,7 @@ final class PianoRollView: NSView {
         super.init(frame: .zero)
         clipsToBounds = true
         wantsLayer = true
+        NotificationCenter.default.addObserver(self, selector: #selector(scaleChanged), name: PianoScale.changed, object: nil)
         playheadLayer.backgroundColor = Theme.playhead.cgColor
         playheadLayer.zPosition = 10
         playheadLayer.isHidden = true
@@ -253,6 +293,15 @@ final class PianoRollView: NSView {
             let outside = [CGRect(x: g.minX, y: g.minY, width: max(0, x(Double(c.start)) - g.minX), height: g.height),
                            CGRect(x: x(Double(c.end)), y: g.minY, width: max(0, g.maxX - x(Double(c.end))), height: g.height)]
             for r in outside where r.width > 0 { ctx.setFillColor(Theme.panel.withAlphaComponent(0.7).cgColor); ctx.fill(r); Atelier.hatch(ctx, r, spacing: 7, color: Theme.ink(0.08)) }
+        }
+        // The scale guide: rows outside the scale shaded, the root's rows lit faintly.
+        if PianoScale.active {
+            for p in 0...127 {
+                let ry = y(p)
+                guard ry + rowHeight >= g.minY, ry <= g.maxY else { continue }
+                if !PianoScale.contains(p) { ctx.setFillColor(Theme.shade(Theme.isLight ? 0.35 : 0.32).cgColor); ctx.fill(CGRect(x: g.minX, y: ry, width: g.width, height: rowHeight)) }
+                else if (p - PianoScale.root + 120) % 12 == 0 { ctx.setFillColor(Theme.accent.withAlphaComponent(0.07).cgColor); ctx.fill(CGRect(x: g.minX, y: ry, width: g.width, height: rowHeight)) }
+            }
         }
         // Outside the clip window is dimmed.
         ctx.setFillColor(Theme.hex(0x000000, Theme.look.editors == .engraved ? 0 : 0.35).cgColor)
@@ -440,6 +489,13 @@ final class PianoRollView: NSView {
                 ("\(names[p % 12])\(p / 12 - 1)" as NSString).draw(at: CGPoint(x: Self.keyWidth - 24, y: ry + (rowHeight - 11) / 2), withAttributes: attrs)
             }
         }
+        if PianoScale.active { // keys outside the scale veiled
+            for p in 0...127 where !PianoScale.contains(p) {
+                let ry = y(p)
+                guard ry + rowHeight >= g.minY, ry <= g.maxY else { continue }
+                ctx.setFillColor(Theme.shade(0.45).cgColor); ctx.fill(CGRect(x: 0, y: ry, width: Self.keyWidth - 1, height: rowHeight))
+            }
+        }
         ctx.restoreGState()
         Theme.separator.setFill(); CGRect(x: Self.keyWidth - 1, y: g.minY, width: 1, height: g.height).fill()
     }
@@ -620,13 +676,15 @@ final class PianoRollView: NSView {
         return session.beatToFrame((session.frameToBeat(f) / q + 1e-9).rounded(.down) * q).rounded()
     }
 
+    @objc private func scaleChanged() { needsDisplay = true }
+
     @discardableResult func addNote(at p: CGPoint, bypass: Bool = false) -> DalnokNote? {
         guard let c = clip else { return nil }
         let start = snap(frame(atX: p.x), bypass: bypass)
         let length = Int64(snapFrames)
         let rel = Int64(start) - c.start + c.offset
         guard rel >= c.offset, rel < c.offset + c.length else { return nil }
-        let n = DalnokNote(start: rel, length: length, pitch: UInt8(pitch(atY: p.y)), velocity: 100)
+        let n = DalnokNote(start: rel, length: length, pitch: UInt8(PianoScale.placed(pitch(atY: p.y))), velocity: 100)
         commit(c.notes.filter { key($0) != key(n) } + [n], select: [key(n)])
         if drag == nil { previewNote(n.pitch, n.velocity) }
         return n
@@ -675,13 +733,13 @@ final class PianoRollView: NSView {
             for n in d.original {
                 guard d.moving.contains(key(n)) else { result.append(n); continue }
                 let m = DalnokNote(start: n.start + dt, length: n.length,
-                                   pitch: UInt8(Int(n.pitch) + dp), velocity: n.velocity)
+                                   pitch: UInt8(dp == 0 ? Int(n.pitch) : PianoScale.placed(Int(n.pitch) + dp)), velocity: n.velocity)
                 landed.append(m)
                 moved.insert(key(m))
             }
             result += landed
             // The grabbed note sounds at its new pitch as it moves.
-            if let grabbed = d.previewed, let now = UInt8(exactly: Int(grabbed) + dp), heldPreview?.pitch != now,
+            if let grabbed = d.previewed, let now = UInt8(exactly: dp == 0 ? Int(grabbed) : PianoScale.placed(Int(grabbed) + dp)), heldPreview?.pitch != now,
                let n = result.first(where: { moved.contains(key($0)) }) {
                 holdPreview(now, n.velocity)
             }

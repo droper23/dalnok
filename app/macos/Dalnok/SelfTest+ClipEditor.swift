@@ -86,6 +86,7 @@ extension SelfTest {
         check(drawn.map { abs(Double($0.length) - beat * 2) <= roll.snapFrames / 2 + 1 } == true && e.undoName == "Add Note",
               "double-click-dragging draws a note two beats long, one undo step (\(drawn?.length ?? -1) frames, \(e.undoName))")
         check(w.pianoRollIsKey, "the docked piano roll takes the editing keys once clicked")
+        await scaleGuide(roll, midi)
         try? w.snapshot(to: workdir.appendingPathComponent("clip-editor-midi.png"))
 
         // Copy and paste notes (⌘C / ⌘V at the playhead), duplicate (⌘D).
@@ -452,5 +453,48 @@ extension SelfTest {
 
     private func trackMenuHas(_ title: String) -> Bool {
         w.headers.contextMenu?.items.contains { $0.title == title } == true
+    }
+
+    /// The scale guide: the clip editor's Scale pull-down sets it, the roll shades rows outside it, Lock places drawn
+    /// notes in it, and its nearest-degree choice matches the engine's Scale Quantize note for note.
+    func scaleGuide(_ roll: PianoRollView, _ midi: DalnokClipId) async {
+        let saved = (PianoScale.mode, PianoScale.root, PianoScale.lock)
+        defer { PianoScale.mode = saved.0; PianoScale.root = saved.1; PianoScale.lock = saved.2 }
+        guard let original = s.clip(midi)?.notes else { return }
+        let pop = w.clipEditor.scalePopup
+        func choose(_ title: String, in menu: NSMenu? = nil) -> Bool {
+            guard let item = (menu ?? pop.menu)?.items.first(where: { $0.title == title }), let action = item.action else { return false }
+            return NSApp.sendAction(action, to: item.target, from: item)
+        }
+        PianoScale.mode = -1
+        check(!pop.isHidden && pop.menu?.items.first?.title == "Scale: No Scale", "a MIDI clip shows the Scale guide, off")
+        check(choose("Minor") && PianoScale.mode == 1, "choosing Minor in the pull-down sets the guide")
+        if let roots = pop.menu?.items.first(where: { $0.title.hasPrefix("Root") })?.submenu { _ = choose("A", in: roots) }
+        check(PianoScale.root == 9 && pop.menu?.items.first?.title == "Scale: A Minor", "and the root, shown on the button (\(pop.menu?.items.first?.title ?? ""))")
+        check(PianoScale.contains(69) && PianoScale.contains(72) && !PianoScale.contains(70) && !PianoScale.contains(73), "A minor holds A and C, not B♭ or C♯")
+        // The guide's nearest degree is the engine's Scale Quantize: transform 24 chromatic notes and compare.
+        let rate = Int64(s.framesPerBeat / 2)
+        guard let c = s.clip(midi) else { return }
+        let chromatic = (0..<24).map { DalnokNote(start: c.offset + Int64($0) * rate / 8, length: rate / 8, pitch: UInt8(55 + $0), velocity: 90) }
+        s.setNotes(midi, chromatic)
+        var out = [DalnokNote](repeating: DalnokNote(), count: chromatic.count)
+        let status = dalnok_midi_transform(s.engine.handle, midi, Int32(DALNOK_MIDI_SCALE_QUANTIZE.rawValue), chromatic, Int32(chromatic.count), 9, 1, &out)
+        s.refresh()
+        let engineSorted = (s.clip(midi)?.notes ?? []).sorted { $0.start < $1.start }.map { Int($0.pitch) }
+        let guide = chromatic.map { PianoScale.nearest(Int($0.pitch)) }
+        check(status == DALNOK_OK && engineSorted == guide, "the guide's nearest degrees match the engine's Scale Quantize (\(engineSorted.prefix(6)) vs \(guide.prefix(6)))")
+        s.setNotes(midi, original)
+        // Lock: a note drawn on C♯ lands on C (a tie goes down: B and C♯ are one step... C is the nearest degree).
+        check(choose("Lock Notes to Scale") && PianoScale.lock, "Lock Notes to Scale turns on from the pull-down")
+        roll.selection = []
+        let at = CGPoint(x: roll.x(Double(c.start) + Double(rate) * 2), y: roll.y(73) + roll.rowHeight / 2)
+        let added = roll.addNote(at: at)
+        check(added?.pitch == 72, "with Lock on, a note drawn on C♯5 lands on C5 (\(added.map { Int($0.pitch) } ?? -1))")
+        PianoScale.lock = false
+        let free = roll.addNote(at: CGPoint(x: at.x + 40, y: at.y))
+        check(free?.pitch == 73, "with Lock off it stays where it was drawn")
+        roll.display()
+        try? w.snapshot(to: workdir.appendingPathComponent("clip-editor-scale.png"))
+        s.setNotes(midi, original)
     }
 }
