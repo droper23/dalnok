@@ -225,7 +225,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     }
     /// The bottom area's height for its mode.
     var bottomHeight: CGFloat { Self.bottomMode == .clip ? ClipEditorPanel.height : DevicePanel.height }
-    private var devicePanelHeight: NSLayoutConstraint!
+    var devicePanelHeight: NSLayoutConstraint!
     let mixer: MixerPanel
     let launcher: LauncherView
     private var launcherWidth: NSLayoutConstraint!
@@ -233,10 +233,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         get { UserDefaults.standard.bool(forKey: "showLauncher") }
         set { UserDefaults.standard.set(newValue, forKey: "showLauncher") }
     }
-    private var mixerHeight: NSLayoutConstraint!
+    var mixerHeight: NSLayoutConstraint!
     let library = LibraryPanel()
     let inspector: InspectorPanel
-    private var libraryWidth: NSLayoutConstraint!, inspectorWidth: NSLayoutConstraint!
+    var libraryWidth: NSLayoutConstraint!, inspectorWidth: NSLayoutConstraint!
     static var showLibrary: Bool {
         get { UserDefaults.standard.bool(forKey: "showLibrary") }
         set { UserDefaults.standard.set(newValue, forKey: "showLibrary") }
@@ -1061,6 +1061,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         menu.removeAllItems()
         if menu.title == "Recording Input" { return buildRecordingInputMenu(menu) }
         if menu.title == "Track Group" { return buildGroupMenu(menu) }
+        if menu.title == "Saved Workspaces" { return buildSavedWorkspacesMenu(menu) }
         if menu.title == "Track Plug-ins" {
             guard let track = selectedTrack.flatMap({ session.track($0) }) else { return }
             for item in pluginsMenu(for: track).items { item.menu?.removeItem(item); menu.addItem(item) }
@@ -2747,6 +2748,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if let handled = validateWorkspaceItem(item) { return handled }
         if item.keyEquivalentModifierMask.isEmpty, !item.keyEquivalent.isEmpty, Self.isTyping { return false }
         switch item.action {
         case #selector(undo(_:)):

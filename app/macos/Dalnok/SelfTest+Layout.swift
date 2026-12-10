@@ -47,4 +47,51 @@ extension SelfTest {
         main.contentView?.layoutSubtreeIfNeeded()
         check(abs(w.mixer.frame.height - 400) < 1, "closing the device panel gives the mixer its height back (\(w.mixer.frame.height))")
     }
+
+    /// Window ▸ Workspaces: built-in arrangements of the panels, saving and recalling your own, menu ticks, Reset
+    /// Panel Sizes. Workspaces drive the ordinary panel toggles, so the panels' own state is what's checked.
+    func workspaces() async {
+        typealias W = MainWindowController
+        guard let main = w.window else { return check(false, "workspaces: main window") }
+        let before = Workspace.current()
+        let savedBefore = Workspace.saved
+        defer { Workspace.saved = savedBefore; var ws = before; ws.name = "restore"; w.apply(ws) }
+        check(perform("Mix Workspace") && W.showMixer && W.showInspector && !W.showLibrary && !W.showDevicePanel && !W.showLauncher
+              && abs(MixerPanel.height - 460) < 1, "Window > Mix Workspace opens the mixer and Inspector and closes the rest")
+        _ = await waitUntil { self.w.mixer.frame.height > 300 && self.w.library.frame.width < 1 }
+        main.contentView?.layoutSubtreeIfNeeded()
+        check(w.mixer.frame.height > 300 && w.library.frame.width < 1, "the panels move to the workspace (mixer \(w.mixer.frame.height) pt)")
+        check(menuItem("Mix Workspace")?.state == .on || { if let it = menuItem("Mix Workspace") { _ = w.validateMenuItem(it); return it.state == .on }; return false }(),
+              "the Window menu ticks the workspace in use")
+        check(perform("Compose Workspace") && W.showLibrary && !W.showMixer && W.showDevicePanel && W.bottomMode == .clip && abs(ClipEditorPanel.height - 380) < 1,
+              "Compose Workspace opens the Library and a tall clip editor")
+        check(perform("Focus Workspace") && !W.showLibrary && !W.showInspector && !W.showMixer && !W.showDevicePanel && !W.showLauncher,
+              "Focus Workspace closes every panel")
+        _ = await waitUntil { self.w.devicePanel.frame.height < 1 && self.w.mixer.frame.height < 1 && self.w.library.frame.width < 1 }
+        main.contentView?.layoutSubtreeIfNeeded()
+        check(w.timeline.frame.height > main.contentView!.bounds.height - Theme.transportHeight - 2, "Focus gives the arrangement the whole window (\(w.timeline.frame.height) pt)")
+        // Your own: arrange by hand, save, change, recall.
+        _ = perform("Arrange Workspace")
+        w.toggleLibrary(nil)
+        LibraryPanel.storedWidth = 300
+        w.libraryWidth.constant = 300
+        check(w.saveWorkspace(named: "Selftest Layout") && Workspace.saved.contains { $0.name == "Selftest Layout" && $0.library && $0.inspector && $0.bottom },
+              "Save Workspace stores the panels as they are")
+        check(!w.saveWorkspace(named: "mix") && !w.saveWorkspace(named: "  "), "a built-in name or a blank name is refused")
+        _ = perform("Focus Workspace")
+        let item = NSMenuItem(title: "Selftest Layout", action: #selector(MainWindowController.applyWorkspaceItem(_:)), keyEquivalent: "")
+        item.representedObject = "Selftest Layout"
+        w.applyWorkspaceItem(item)
+        check(W.showLibrary && W.showInspector && W.showDevicePanel && !W.showMixer && abs(LibraryPanel.storedWidth - 300) < 1,
+              "choosing a saved workspace brings its panels and sizes back")
+        let menu = NSMenu(title: "Saved Workspaces")
+        w.buildSavedWorkspacesMenu(menu)
+        check(menu.items.first { $0.title == "Selftest Layout" }?.state == .on, "the saved workspace is listed and ticked while in use")
+        w.resetPanelSizes(nil)
+        check(abs(LibraryPanel.storedWidth - LibraryPanel.defaultWidth) < 1 && abs(MixerPanel.height - 360) < 1 && W.showLibrary,
+              "Reset Panel Sizes restores default sizes and keeps panels open")
+        let del = NSMenuItem(title: "Selftest Layout", action: nil, keyEquivalent: ""); del.representedObject = "Selftest Layout"
+        w.deleteWorkspaceItem(del)
+        check(!Workspace.saved.contains { $0.name == "Selftest Layout" }, "Delete Workspace removes it")
+    }
 }

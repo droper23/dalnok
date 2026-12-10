@@ -23,6 +23,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 app.switchTheme(to: Theme.activeStyle)
             }
         }
+        // Increase Contrast: the theme's secondary text and rules get stronger; rebuild the windows when it changes.
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                let on = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+                guard ProcessInfo.processInfo.environment["DALNOK_INCREASE_CONTRAST"] == nil, on != Theme.increaseContrast,
+                      let app = NSApp.delegate as? AppDelegate else { return }
+                Theme.increaseContrast = on
+                app.switchTheme(to: Theme.activeStyle, force: true)
+            }
+        }
         // Captures and tests need settled frames; the self-test turns motion back on for its own checks.
         if args0.contains("--snapshot") || args0.contains("--screenshots") || args0.contains("--gallery") || args0.contains("--selftest") { Motion.override = false }
         main = MainWindowController(session: session)
@@ -608,9 +618,23 @@ func buildMenu(target: MainWindowController) -> NSMenu {
         item("Tape Machine", #selector(W.showTapeDeck(_:)), "t", [.command, .shift]),
         fullScreen,
     ])
+    let savedWorkspaces = NSMenuItem(title: "Saved Workspaces", action: nil, keyEquivalent: "")
+    savedWorkspaces.submenu = NSMenu(title: "Saved Workspaces")
+    savedWorkspaces.submenu?.delegate = target
     menu("Window", [
         windowItem("Close Window", #selector(NSWindow.performClose(_:)), "w"),
         item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
+        .separator(),
+        item("Arrange Workspace", #selector(W.workspaceArrange(_:)), "1", [.command, .control]),
+        item("Record Workspace", #selector(W.workspaceRecord(_:)), "2", [.command, .control]),
+        item("Compose Workspace", #selector(W.workspaceCompose(_:)), "3", [.command, .control]),
+        item("Sound Design Workspace", #selector(W.workspaceSoundDesign(_:)), "4", [.command, .control]),
+        item("Mix Workspace", #selector(W.workspaceMix(_:)), "5", [.command, .control]),
+        item("Perform Workspace", #selector(W.workspacePerform(_:)), "6", [.command, .control]),
+        item("Focus Workspace", #selector(W.workspaceFocus(_:)), "7", [.command, .control]),
+        savedWorkspaces,
+        item("Save Workspace…", #selector(W.saveWorkspace(_:)), ""),
+        item("Reset Panel Sizes", #selector(W.resetPanelSizes(_:)), ""),
     ])
     menu("Help", [
         item("Migration Assistant…", #selector(W.showMigrationAssistant(_:)), ""),
