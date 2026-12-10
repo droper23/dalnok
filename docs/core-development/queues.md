@@ -27,8 +27,10 @@ Source of most items: four independent A2 reviews (see [A2](a2-workflow-and-lapt
 
 10. **A plug-in that fails to restore** (e.g. empty or corrupt state in the project) shows as an empty unit with a
     dead Open button and no message. Show "couldn't load: <reason>" on the unit and in the status line.
-11. **Live checks in the other five looks** and live theme switching, with the A3 recording method
-    (`visual-finish.md`, update 2026-12-10).
+11. **Panel-animation hitches in Prism and Warm Analog** (53–67 ms gaps vs ≤ 27–40 ms elsewhere, measured from
+    live recordings; `visual-finish.md` update 2026-12-10). Profile a Mix/Compose workspace switch with Instruments
+    (Time Profiler + Core Animation), then cache or rasterize glass/console backgrounds during panel animations.
+    Re-measure with the same script (`scripts/dev/motion-measure.py`). Also measure live theme switching.
 
 ## Codex: DSP, algorithms, engine transactions, correctness
 

@@ -204,7 +204,23 @@ run one matrix invocation at a time because concurrent invocations use identical
   the measured-point trail and the reduction history updated during playback.
 
 Clips: [workspaces](evidence/a3-live-workspaces.mp4), [compressor drag](evidence/a3-live-compressor-drag.mp4).
-Still not done: the other five looks live, theme switching live, device insertion/reorder motion, VoiceOver.
+**All six looks, same keystrokes (Mix, Focus, Arrange, Compose, Sound Design):**
+
+| Look | Transition durations (ms) | Longest gap inside a transition |
+|---|---|---|
+| Graphite Dark | 173–213 | 27 ms |
+| Atelier Dark | 280–307 | 40 ms |
+| Atelier Light | 280–333 | 40 ms |
+| Prism Dark | 213–333 | **53 ms** (Compose) |
+| Prism Light | 240–347 | **53 ms** (Focus, Compose) |
+| Warm Analog Dark | 147–280 | **67 ms** (Mix) |
+
+Durations differ by design (per-look Motion). A 53–67 ms gap means two or three missed 60 Hz frames mid-panel
+animation, a small but visible hitch in Prism and Warm Analog. Not yet profiled: the likely cause is the glass
+(`Prism.liquidPane`) and console surfaces redrawing on each layout pass while a panel's constraint animates
+(queued). The Warm Analog recording also shows isolated one-frame changes outside transitions, probably its
+continuously animated reels and lamps.
+Still not done: theme switching live, device insertion/reorder motion, VoiceOver.
 
 Two incidents during the session, both mine and both confined to the isolated copy (nothing saved, nothing
 recorded): typed text reached the arrangement as single-key shortcuts because the command palette had not
