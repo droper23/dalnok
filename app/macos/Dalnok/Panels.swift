@@ -921,6 +921,8 @@ final class TrackHeaderColumn: NSView, TrackScrollHost {
     private let rowClip = FlippedView()
     private let insertLine = CALayer()
     private let addButton = IconButton("plus", help: "New Track (⌥⌘N)", size: 12)
+    /// Snap, grid value and follow, in the corner above the headers.
+    let editBar = EditBar()
     private var dropIndex: Int?
     private var hasSynced = false
     var scrollY: CGFloat = 0 { didSet { needsLayout = true } }
@@ -949,6 +951,7 @@ final class TrackHeaderColumn: NSView, TrackScrollHost {
         addButton.target = self
         addButton.action = #selector(addTapped)
         addSubview(addButton)
+        addSubview(editBar)
         registerForDraggedTypes([.dalnokPlugin])
     }
 
@@ -1035,6 +1038,7 @@ final class TrackHeaderColumn: NSView, TrackScrollHost {
             row.frame = CGRect(x: 0, y: session.laneTop(i) - scrollY, width: rowClip.bounds.width, height: session.laneHeight(i))
         }
         addButton.frame = CGRect(x: bounds.width - 40, y: 0, width: 34, height: Theme.rulerHeight)
+        editBar.frame = CGRect(x: 8, y: 0, width: EditBar.width, height: Theme.rulerHeight)
         // The foot fades while more tracks lie below (audit C5), as the lanes beside it do.
         if lowerFade.superview == nil { addSubview(lowerFade, positioned: .above, relativeTo: rowClip) }
         lowerFade.frame = CGRect(x: 0, y: bounds.height - 26, width: bounds.width - 1, height: 26)
@@ -1042,39 +1046,34 @@ final class TrackHeaderColumn: NSView, TrackScrollHost {
     }
     private let lowerFade = LowerEdgeFade()
 
+    /// "2 hidden" beside the edit controls while tracks are hidden (the corner's old title held this).
+    private func drawHiddenCount() {
+        let n = session.hiddenCount
+        guard n > 0 else { return }
+        let text = "\(n) hidden" as NSString
+        let font = Theme.look.headers == .scoreLabels ? Theme.title(12) : Theme.ui(10, .semibold)
+        let size = text.size(withAttributes: [.font: font])
+        text.draw(at: NSPoint(x: bounds.width - 44 - size.width, y: (Theme.rulerHeight - size.height) / 2),
+                  withAttributes: [.font: font, .foregroundColor: Theme.textDim])
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         if Theme.look.headers == .glass {
-            // Prism: the track list is one pane of glass (the title on a small capsule above it).
+            // Prism: the track list is one pane of glass (the edit controls on a small capsule above it).
             Prism.drawField(in: self, frosted: false)
             Prism.liquidPane(self, CGRect(x: 4, y: 3, width: bounds.width - 4, height: Theme.rulerHeight - 4), radius: (Theme.rulerHeight - 4) / 2)
             Prism.liquidPane(self, CGRect(x: 4, y: Theme.rulerHeight + 4, width: bounds.width - 4, height: bounds.height - Theme.rulerHeight - 8), radius: 14)
-            let hiddenCount = session.hiddenCount
-            let title = (hiddenCount > 0 ? "TRACKS · \(hiddenCount) HIDDEN" : "TRACKS") as NSString
-            title.draw(at: NSPoint(x: 16, y: 7), withAttributes: [.font: Theme.ui(10, .semibold), .foregroundColor: Theme.textDim, .kern: 0.8])
+            drawHiddenCount()
             return
         }
         Theme.panel.setFill()
         bounds.fill()
-        let hiddenCount = session.hiddenCount
         if Theme.look.headers == .scoreLabels, let ctx = NSGraphicsContext.current?.cgContext {
-            // Atelier: the column's head as a plate's title, "Tracks" in the serif (on the gold band of the umber plate).
-            let head = CGRect(x: 0, y: 3, width: bounds.width - 46, height: Theme.rulerHeight - 7)
-            let band = !Theme.palette.light
-            if band { // the band, and its rules carried on under the + to the divider (audit V3: it stopped short)
-                Atelier.gold.setFill(); head.fill()
-                Atelier.rule(ctx, CGPoint(x: head.maxX, y: head.minY + 0.5), CGPoint(x: bounds.width, y: head.minY + 0.5), weight: Atelier.medium, color: Atelier.gold)
-                Atelier.rule(ctx, CGPoint(x: head.maxX, y: head.maxY - 0.5), CGPoint(x: bounds.width, y: head.maxY - 0.5), weight: Atelier.medium, color: Atelier.gold)
-            }
-            let t = (hiddenCount > 0 ? "Tracks · \(hiddenCount) hidden" : "Tracks") as NSString
-            t.draw(at: NSPoint(x: 12, y: head.midY - 9), withAttributes: [.font: Theme.title(14, .semibold), .foregroundColor: band ? Theme.window : Theme.text])
-            if !band {
-                Atelier.rule(ctx, CGPoint(x: 8, y: Theme.rulerHeight - 4.5), CGPoint(x: bounds.width - 8, y: Theme.rulerHeight - 4.5), weight: Atelier.medium)
-                Atelier.rule(ctx, CGPoint(x: 8, y: Theme.rulerHeight - 2), CGPoint(x: bounds.width - 8, y: Theme.rulerHeight - 2), weight: Atelier.hair)
-            }
-        } else {
-            let title = (hiddenCount > 0 ? "TRACKS · \(hiddenCount) HIDDEN" : "TRACKS") as NSString
-            title.draw(at: NSPoint(x: 16, y: 7), withAttributes: [.font: Theme.ui(10, .semibold), .foregroundColor: Theme.textDim, .kern: 0.8])
+            // Atelier: the column's head ruled off as a plate's title (one treatment in both variants).
+            Atelier.rule(ctx, CGPoint(x: 8, y: Theme.rulerHeight - 4.5), CGPoint(x: bounds.width - 8, y: Theme.rulerHeight - 4.5), weight: Atelier.medium)
+            Atelier.rule(ctx, CGPoint(x: 8, y: Theme.rulerHeight - 2), CGPoint(x: bounds.width - 8, y: Theme.rulerHeight - 2), weight: Atelier.hair)
         }
+        drawHiddenCount()
         Theme.separator.setFill()
         NSRect(x: 0, y: Theme.rulerHeight - 1, width: bounds.width, height: 1).fill()
         NSRect(x: bounds.width - 1, y: 0, width: 1, height: bounds.height).fill()

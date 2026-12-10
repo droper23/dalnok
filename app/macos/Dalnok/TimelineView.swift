@@ -532,7 +532,7 @@ final class TimelineView: NSView {
 
     /// Page-follow while playing.
     func followPlayhead() {
-        guard session.engine.isPlaying, drag == nil else { return }
+        guard EditGrid.follow, session.engine.isPlaying, drag == nil else { return }
         let x = xPos(forFrame: Double(session.engine.position))
         guard !isGliding else { return }
         if x > bounds.width - 24 || x < 0 {
@@ -581,8 +581,12 @@ final class TimelineView: NSView {
         return (g.bars > 0 ? Double(g.bars) * beatsPerBar : g.beats) * framesPerBeat
     }
 
-    /// Snapping unit: a quarter of the ruler step (a 16th note when the ruler shows beats).
-    func snapQuantum() -> Double { gridStepFrames() / 4 }
+    /// Snapping unit: the chosen grid value, or (Adaptive) a quarter of the ruler step (a 16th note when the ruler
+    /// shows beats). Nudging moves by the same unit.
+    func snapQuantum() -> Double {
+        guard Self.barsAndBeats, let beats = EditGrid.fixedBeats(beatsPerBar: beatsPerBar) else { return gridStepFrames() / 4 }
+        return beats * framesPerBeat
+    }
 
     struct GridLine { let frame: Double; let bar: Int; let beatInBar: Double; var isBar: Bool { beatInBar < 1e-9 } }
 
@@ -624,13 +628,14 @@ final class TimelineView: NSView {
     /// Hold Control to bypass.
     func snap(_ frame: Double, bypass: Bool) -> Int64 {
         let f = max(0, frame)
-        guard !bypass else { return Int64(f.rounded()) }
+        guard !bypass, EditGrid.snapEnabled else { return Int64(f.rounded()) }
         guard Self.barsAndBeats else { let q = snapQuantum(); return Int64((f / q).rounded() * q) }
         let g = gridStepBeats()
         let beat = session.frameToBeat(f)
         let b = session.bar(atBeat: beat)
         let barStart = session.barToBeat(b.bar), barEnd = session.barToBeat(b.bar + 1)
-        let q = g.bars > 0 ? Double(g.bars) * (barEnd - barStart) / 4 : g.beats / 4
+        let q = EditGrid.fixedBeats(beatsPerBar: barEnd - barStart)
+            ?? (g.bars > 0 ? Double(g.bars) * (barEnd - barStart) / 4 : g.beats / 4)
         let snapped = min(barEnd, barStart + ((beat - barStart) / q).rounded() * q)
         return max(0, Int64(session.beatToFrame(snapped).rounded()))
     }

@@ -2535,6 +2535,33 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     @objc func toggleSecondaryClock(_ sender: Any?) { TransportBar.showsSecondaryClock.toggle() }
     private var clockObserver: NSObjectProtocol?
 
+    // MARK: Snap, grid and follow (the edit bar above the track headers)
+
+    @objc func toggleSnap(_ sender: Any?) {
+        EditGrid.snapEnabled.toggle()
+        flash(EditGrid.snapEnabled ? "Snap on: \(gridDescription)" : "Snap off: edits land exactly where you drop them")
+    }
+    @objc func finerGrid(_ sender: Any?) { stepGrid(finer: true) }
+    @objc func coarserGrid(_ sender: Any?) { stepGrid(finer: false) }
+    private func stepGrid(finer: Bool) {
+        EditGrid.step(finer: finer, currentBeats: timeline.snapQuantum() / max(1, timeline.framesPerBeat))
+        if !EditGrid.snapEnabled { EditGrid.snapEnabled = true }
+        flash("Grid: \(gridDescription)")
+    }
+    @objc func toggleTripletGrid(_ sender: Any?) {
+        EditGrid.toggleTriplet()
+        if !EditGrid.snapEnabled { EditGrid.snapEnabled = true }
+        flash("Grid: \(gridDescription)")
+    }
+    @objc func adaptiveGrid(_ sender: Any?) { EditGrid.value = EditGrid.adaptive; flash("Grid: \(gridDescription)") }
+    private var gridDescription: String {
+        EditGrid.value == EditGrid.adaptive ? "adaptive (follows the zoom)" : EditGrid.value.title
+    }
+    @objc func toggleFollowPlayhead(_ sender: Any?) {
+        EditGrid.follow.toggle()
+        flash(EditGrid.follow ? "Following the playhead" : "Not following: the view stays put while playing")
+    }
+
     @objc func toggleBarsAndBeats(_ sender: Any?) {
         TimelineView.barsAndBeats.toggle()
         timeline.needsDisplay = true
@@ -2869,6 +2896,20 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         case #selector(toggleBarsAndBeats(_:)):
             item.state = TimelineView.barsAndBeats ? .on : .off
             return true
+        case #selector(toggleSnap(_:)):
+            item.state = EditGrid.snapEnabled ? .on : .off
+            return true
+        case #selector(toggleFollowPlayhead(_:)):
+            item.state = EditGrid.follow ? .on : .off
+            return true
+        case #selector(toggleTripletGrid(_:)):
+            item.state = EditGrid.value.triplet ? .on : .off
+            return TimelineView.barsAndBeats
+        case #selector(adaptiveGrid(_:)):
+            item.state = EditGrid.value == EditGrid.adaptive ? .on : .off
+            return true
+        case #selector(finerGrid(_:)), #selector(coarserGrid(_:)):
+            return TimelineView.barsAndBeats
         case #selector(toggleInputMonitoring(_:)):
             item.state = Self.inputMonitoring ? .on : .off
             return true

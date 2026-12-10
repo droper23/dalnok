@@ -1005,7 +1005,7 @@ final class ToggleChip: NSControl {
 
 @MainActor
 final class IconButton: NSButton {
-    init(_ symbol: String, help: String, size: CGFloat = 13, weight: NSFont.Weight = .semibold) {
+    init(_ symbol: String, help: String, size: CGFloat = 13, weight: NSFont.Weight = .semibold, width: CGFloat = 34) {
         super.init(frame: .zero)
         isBordered = false
         bezelStyle = .regularSquare
@@ -1017,7 +1017,7 @@ final class IconButton: NSButton {
         setAccessibilityLabel(help)
         wantsLayer = true
         layer?.cornerRadius = 6
-        widthAnchor.constraint(equalToConstant: 34).isActive = true
+        widthAnchor.constraint(equalToConstant: width).isActive = true
         heightAnchor.constraint(equalToConstant: 28).isActive = true
         let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self)
         addTrackingArea(area)

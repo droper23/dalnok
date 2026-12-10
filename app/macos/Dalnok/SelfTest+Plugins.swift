@@ -578,6 +578,7 @@ extension SelfTest {
     func devicePanel() {
         guard let track = s.tracks.first(where: { !$0.isInstrument })?.id else { return check(false, "an audio track exists") }
         w.headers.select(track)
+        w.setBottomMode(.devices) // the bottom area may open on the clip editor (a preference seeded from the developer's)
         let slot = (try? s.addPlugin(track, path: "au:aufx:dely:appl")) ?? 0
         check(slot != 0, "AUDelay loads as an insert")
         let limiter = (try? s.addPlugin(track, path: "au:aufx:lmtr:appl")) ?? 0

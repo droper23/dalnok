@@ -172,6 +172,35 @@ final class SelfTest {
         check(e.undoName == "Move Clip", "drag is one undo step (\(e.undoName))")
         _ = perform("Undo")
         check(s.clip(first.id)?.start == 0, "undo returns clip to 0")
+        do { // the edit bar above the headers: snap on/off, a fixed or triplet grid, follow (bar controls and View menu)
+            EditGrid.snapEnabled = true; EditGrid.value = EditGrid.adaptive; EditGrid.follow = true
+            let bar = w.headers.editBar, popup = bar.gridPopup
+            check(bar.snapButton.isActive && bar.followButton.isActive && (popup.selectedItem?.representedObject as? String) == "Adaptive",
+                  "edit bar shows snap, adaptive grid and follow on by default")
+            check(perform("Snap to Grid") && !EditGrid.snapEnabled && !bar.snapButton.isActive, "View > Snap to Grid turns snapping off and the bar follows")
+            let odd = quantum * 3.37
+            check(w.timeline.snap(odd, bypass: false) == Int64(odd.rounded()), "with snap off an edit lands exactly where it's dropped")
+            bar.snapButton.performClick(nil)
+            check(EditGrid.snapEnabled && bar.snapButton.isActive, "the bar's snap button turns snapping back on")
+            if TimelineView.barsAndBeats {
+                popup.selectItem(withTitle: "1/4"); _ = popup.sendAction(popup.action, to: popup.target)
+                let fpb = w.timeline.framesPerBeat
+                check(EditGrid.value.title == "1/4" && abs(w.timeline.snapQuantum() - fpb) < 1, "choosing 1/4 in the bar snaps to quarter notes")
+                check(abs(Double(w.timeline.snap(fpb * 2.4, bypass: false)) - fpb * 2) <= 1, "a 1/4 grid snaps beat 2.4 to beat 2")
+                check(perform("Finer Grid") && EditGrid.value.title == "1/8", "View > Finer Grid halves the grid (\(EditGrid.value.title))")
+                check(perform("Triplet Grid") && EditGrid.value.title == "1/8T" && abs(w.timeline.snapQuantum() - fpb / 3) < 1 &&
+                      (popup.selectedItem?.representedObject as? String) == "1/8T", "View > Triplet Grid makes eighth-note triplets and the bar shows it")
+                check(perform("Coarser Grid") && EditGrid.value.title == "1/4T", "View > Coarser Grid stays in the triplet family")
+                check(perform("Triplet Grid") && EditGrid.value.title == "1/4", "Triplet Grid again returns to straight quarter notes")
+                check(perform("Adaptive Grid") && EditGrid.value == EditGrid.adaptive && abs(w.timeline.snapQuantum() - w.timeline.gridStepFrames() / 4) < 1,
+                      "View > Adaptive Grid follows the zoom again")
+            }
+            check(perform("Follow Playhead") && !EditGrid.follow && !bar.followButton.isActive, "View > Follow Playhead turns follow off")
+            bar.followButton.performClick(nil)
+            check(EditGrid.follow, "the bar's follow button turns it back on")
+            check(bar.snapButton.accessibilityLabel()?.contains("Snap") == true && popup.accessibilityLabel() == "Grid value",
+                  "edit bar controls are named for VoiceOver")
+        }
 
         if let other = s.tracks.dropFirst().first?.clips.first, let point = w.timeline.windowPoint(ofClip: other.id) {
             w.timeline.selectedClip = first.id
