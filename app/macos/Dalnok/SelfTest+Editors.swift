@@ -11,6 +11,7 @@ extension SelfTest {
         await channelEQEditor()
         await delayEditor()
         await reverbEditor()
+        await saturatorEditor()
     }
 
     /// Writes a view to the run folder at 2× (editor snapshots for review).
@@ -347,6 +348,59 @@ extension SelfTest {
         saveView(editor, "reverb-editor.png")
         pw.window?.close()
         check(!editor.editorActive, "closing the window stops the Reverb polling")
+    }
+}
+
+extension SelfTest {
+    func saturatorEditor() async {
+        typealias P = SaturatorParams
+        let e = s.engine, h = e.handle
+        guard let track = s.tracks.first(where: { !$0.isInstrument && !$0.isBus })?.id else { return check(false, "saturator editor: an audio track") }
+        w.headers.select(track)
+        let slot = (try? s.addPlugin(track, path: "dalnok:saturator")) ?? 0
+        guard slot != 0 else { return check(false, "Dalnok Saturator inserts") }
+        defer { s.removePlugin(track, slot) }
+        let bad = mappingMismatches(slot, [P.drive, P.tone, P.output, P.mix])
+        check(bad.isEmpty, "the Saturator editor maps every parameter as the engine does (\(bad.prefix(3)))")
+        // The curve's harmonics: a symmetric curve makes only odd ones, the tube's asymmetry adds even ones, and a
+        // hard clip below full scale adds nothing.
+        let soft = P.harmonics(amplitude: 0.5, driveDb: 12, type: 0), tube = P.harmonics(amplitude: 0.5, driveDb: 12, type: 2)
+        let clean = P.harmonics(amplitude: 0.5, driveDb: 0, type: 1)
+        check(soft.levels[0] < -80 && soft.levels[1] > -30 && tube.levels[0] > -40 && clean.thd < 0.01,
+              String(format: "soft: 2nd %.0f dB, 3rd %.0f dB; tube 2nd %.0f dB; clean hard clip THD %.3f%%", soft.levels[0], soft.levels[1], tube.levels[0], clean.thd))
+
+        w.openPluginWindow(track: track, slot: slot)
+        guard let pw = w.pluginWindows[slot], let editor = pw.builtinEditor as? SaturatorEditor else { return check(false, "the Saturator's window shows its own editor") }
+        defer { pw.window?.close() }
+        editor.layoutSubtreeIfNeeded()
+        check(editor.dials.count == 4 && editor.typeKeys.count == 3 && (editor.dials.map(\.view) + editor.typeKeys).allSatisfy { editor.bounds.contains($0.frame) },
+              "four dials and three type keys fit the editor")
+        pw.window?.setContentSize(CGSize(width: 620, height: 420)); editor.layoutSubtreeIfNeeded()
+        check((editor.dials.map(\.view) + editor.typeKeys).allSatisfy { editor.bounds.contains($0.frame) }, "and the minimum size")
+        pw.window?.setContentSize(SaturatorEditor.preferredSize); editor.layoutSubtreeIfNeeded()
+        _ = editor.typeKeys[2].accessibilityPerformPress()
+        var p = DalnokPluginParameter(); dalnok_plugin_parameter(h, slot, Int32(P.type), &p)
+        check(editor.type == 2 && fixedString(p.display).lowercased().contains("tube") && editor.typeKeys[2].isSelected && !editor.typeKeys[0].isSelected,
+              "the Tube key sets the type (\(fixedString(p.display)))")
+        check(abs(editor.curve.output(-0.5) - P.shape(-0.5 * pow(10, editor.plain(P.drive) / 20), type: 2) * pow(10, editor.plain(P.output) / 20)) < 1e-12,
+              "the curve draws the engine's tube shaper at the current drive and output")
+        let d0 = editor.plain(P.drive), view = editor.curve
+        func at(_ type: NSEvent.EventType, _ y: CGFloat) -> NSEvent {
+            NSEvent.mouseEvent(with: type, location: view.convert(CGPoint(x: view.bounds.midX, y: y), to: nil), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                               windowNumber: view.window?.windowNumber ?? 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+        }
+        view.mouseDown(with: at(.leftMouseDown, 150))
+        for k in 1...5 { view.mouseDragged(with: at(.leftMouseDragged, 150 - 10 * CGFloat(k))) }
+        view.mouseUp(with: at(.leftMouseUp, 100))
+        check(abs(editor.plain(P.drive) - (d0 + 6)) < 0.2, String(format: "dragging the curve up adds drive (%.1f → %.1f dB)", d0, editor.plain(P.drive)))
+        editor.setEditorActive(true)
+        e.seek(0); e.play()
+        let heard = await waitUntil(timeout: 4) { !editor.curve.samples.isEmpty && editor.harmonics.settings.measured }
+        e.pause()
+        check(heard, "playing, measured samples sit on the curve and the harmonics follow the input level")
+        saveView(editor, "saturator-editor.png")
+        pw.window?.close()
+        check(!editor.editorActive, "closing the window stops the Saturator polling")
     }
 }
 
