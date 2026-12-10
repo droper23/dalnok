@@ -1,0 +1,55 @@
+# Milestone A3 — native editors for the core effects
+
+2026-12-10. Branch `feat/core-daw-evolution`. Builds on A2 ([A2](a2-workflow-and-laptop.md)). Code main is unchanged.
+
+![The six editors](evidence/a3-native-editors.jpg)
+
+## The rule every display follows
+
+Each screen shows either measured engine data or an exact computation from the processor's own parameters and
+topology (read from the DSP source). A computed picture that summarizes behaviour, rather than reproducing it
+exactly, is labelled MODEL. Nothing decorative is drawn on a data screen: the glass reflection was removed after a
+reviewer mistook it for a spectrum.
+
+| Editor | Screens | Data source | Direct manipulation |
+|---|---|---|---|
+| Compressor | Transfer curve, gain-reduction history, envelope model | Engine curve formula (threshold, ratio, knee, make-up, Auto Gain); measured in/out peaks; reported GR meter; one-pole dB envelope | Drag curve: threshold (x), ratio (y) |
+| Channel EQ | Response, live spectrum, 8 handles | `dalnok_plugin_response` (the running filters); tapped output spectrum (relative, ⅓ octave) | Drag handles, ⌥-drag/scroll Q, double-click on/off; band keys |
+| Delay | Repeat map, per-repeat tone, output | Delay topology (separate or ping pong), feedback × one-pole loop filters at 1 kHz; tapped L/R peaks | Drag a lane: that side's time (⌥ both) |
+| Reverb | Space (8 lines), decay by frequency (MODEL), tail | Real line lengths × Size and per-pass gains; Decay with damping loss per pass; tapped in/out RMS | Drag space: size; drag decay: decay |
+| Saturator | Curve with measured samples, harmonics 2–9 + THD | Engine shapers (soft/hard/tube) at drive/output; DFT of the curve for a sine at the measured input peak | Drag curve: drive; Soft/Hard/Tube keys |
+| Limiter | Gain-staging staircase, reduction history, mix loudness | Measured in/out peaks, input + Gain, reported reduction (one 1 s hold); master EBU R128 meter (labelled as the whole mix) | Drag staircase: ceiling |
+
+All six share the white-plastic/black-glass kit of the guitar editors (`SpaceKit.swift`). Each has its own screens,
+so they read as one collection without looking alike. All register through `BuiltinEditors` and poll at 30 Hz
+only while active. Dial values print under each dial. Controls and screens carry VoiceOver names and values.
+`SpaceSwitch` (latching key; selected state) lives in `CompressorEditor.swift`.
+
+## Verification
+
+`SelfTest+Editors.swift` (also `DALNOK_SELFTEST_ONLY=editors`), per editor:
+- the editor's parameter mapping (min/max/scale copied from the DSP) against the engine's own text at four positions;
+- the display maths independently: curve values, envelope 63% point, the delay loop's closed form against running
+  its recursion (0.01 tolerance), echo timing and level, −60 dB per line over Decay, odd-only harmonics from a
+  symmetric curve and even ones from the tube, a clean clip at 0 dB drive;
+- real mouse drags and key presses changing the engine parameters by the expected amounts;
+- live data while a generated 220 Hz −12 dBFS burst track plays: GR > 1 dB, spectrum present, repeats/tail/output
+  measured; Limiter at +18 dB gain into −6 dB holds output peaks at −6.00 dBFS;
+- preferred and minimum sizes fit every control; closing the window stops polling.
+
+Full matrix after all editors: **12/12 PASS** (`/tmp/dalnok-m5-full5`, 1389–1436 checks per run). No engine,
+API, schema or DSP change.
+
+The editor tests import their own generated signal track. Earlier full-run steps leave the session's first
+audio track silent at the plug-in input. The Limiter's strict check exposed this; the looser checks had passed by chance.
+
+## Limits, stated plainly
+
+- Plug-in parameter edits still aren't undoable: the engine transaction model is pending (Codex queue 1). The editors
+  call the same C API setters as every other editor and add no UI-level undo.
+- Editor parameter ranges are copied from the DSP source; drift is caught by the mapping check, not prevented.
+- Reverb line lengths (`kReverbMs`) are copied too and aren't exposed by the API, so a change to them would not
+  be detected. Consider a `dalnok_plugin_describe` hook (Codex).
+- Not judged by ear, and not used by a person with a mouse on the owner's display. The editors are not in the
+  device panel; they open from Open.
+- Still generic Controls: Gate, Filter, Chorus, Utility, Analyzer, Pitch Correct, Synth, Sampler, Drums.

@@ -5,6 +5,12 @@ milestone: 0.4.0 released 2026-11-23 (four themes in six looks with their own fi
 ---
 # Current State
 
+## Latest (2026-12-10): native editors for six core effects (A3)
+Compressor, Channel EQ, Delay, Reverb, Saturator and Limiter open into their own editors with displays built only
+from engine data or the processors' exact maths (models labelled), direct manipulation on every screen, and
+self-tests that cross-check each editor's mapping with the engine. Full GUI matrix 12/12. Plug-in parameter undo is
+still pending in the engine. Details: [A3](docs/core-development/a3-native-editors.md).
+
 ## Latest (2026-12-10): editing bar, workspaces, 14-inch fit, Increase Contrast (A2)
 Arrangement edit bar (snap toggle, fixed/triplet grid, follow), a resizable mixer that folds and
 gives way on a short window so the arrangement keeps ~3 tracks, seven built-in workspaces plus

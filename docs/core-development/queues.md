@@ -1,16 +1,15 @@
 # Agent task queues
 
-Updated 2026-12-10 (Claude, A2). Each item names its evidence and acceptance. Take an item by moving it to
+Updated 2026-12-10 (Claude, A2 and A3). Each item names its evidence and acceptance. Take an item by moving it to
 "In progress" with your agent name and date. Don't take items from another agent's queue without the owner.
 Source of most items: four independent A2 reviews (see [A2](a2-workflow-and-laptop.md)), verified against source.
 
 ## Claude: design, creative interfaces, interaction architecture
 
-1. **Native editors for the core plug-ins** (Compressor first, then Channel EQ, Reverb, Delay, Saturator,
-   Limiter). Only the guitar plug-ins have native editors; the rest open generic Controls. Every display must
-   come from real data: `dalnok_plugin_response`, `dalnok_plugin_tap(_stereo)`, read-only meter parameters.
-   Accept: registered via `BuiltinEditors`, keyboard/VoiceOver names, `setEditorActive` stops polling,
-   self-test per editor, both rates.
+1. **Native editors for the rest of the collection.** Done in A3: Compressor, Channel EQ, Delay, Reverb, Saturator,
+   Limiter ([A3](a3-native-editors.md)). Next: Gate (reuse the compressor's history + a hysteresis/hold diagram),
+   Filter (the SVF's exact response), Chorus, Utility, Analyzer, Pitch Correct, then Synth (modulation workflow),
+   Sampler and Drums. Same rule: only real data or exact parameter maths; label models.
 2. **Mixer strip gain staging:** numeric peak hold that latches and clears on click (⌥-click all); trim and Ø
    on the strip (phase is in the Inspector only, `Inspector.swift:52`).
 3. **Insert picker:** "+ Insert" opens a searchable popover with Favorites/Recents (Library has both).
@@ -33,7 +32,10 @@ Source of most items: four independent A2 reviews (see [A2](a2-workflow-and-lapt
 2. **Plug-in parameter automation write** (Touch/Latch writes volume/pan only, `AutomationWriter.swift`).
 3. **Pre-roll and record-safe** (engine change, small).
 4. **Strip trim** parameter (pre-insert gain) if item Claude-2 goes ahead.
-5. **Ripple/shuffle edit modes** need engine edit commands if the edit bar grows an edit-mode popup.
+5. **Plug-in description hook** (`dalnok_plugin_describe` or similar) so native editors read parameter ranges and
+   internal constants (e.g. reverb line lengths) from the engine instead of copies. The A3 self-test catches range drift
+   only through display text.
+6. **Ripple/shuffle edit modes** need engine edit commands if the edit bar grows an edit-mode popup.
 
 ## Freebuff: bounded tests, docs, consistency
 
@@ -45,6 +47,9 @@ Source of most items: four independent A2 reviews (see [A2](a2-workflow-and-lapt
    `Faceplate.swift:1286`, `PedalScreen.swift:73`) with a snapshot of each, for a Claude/owner decision.
 
 ## Owner: subjective decisions, listening, hardware
+
+0. Open the six new native editors (Open on Compressor, Channel EQ, Delay, Reverb, Saturator, Limiter) on real
+   material and say what feels wrong. Judge by ear whether the displays match what you hear.
 
 1. Try the edit bar, compact mixer and workspaces on the 14-inch display; say which workspaces you'd change.
 2. Turn on Increase Contrast (System Settings ▸ Accessibility ▸ Display) and look at your usual screens.

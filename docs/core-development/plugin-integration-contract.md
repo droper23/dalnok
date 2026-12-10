@@ -6,6 +6,10 @@ This file is shared with the plugin developer; implementation status is explicit
 
 ## Available now
 
+Registered native editors (2026-12-10): guitar-studio, guitar-tune, compressor, channel-eq, delay, reverb, saturator,
+limiter. The A3 editors follow the same lifecycle and show only engine data or exact parameter maths; see
+[A3](a3-native-editors.md). Studio Collection products add their own registrations; don't edit these.
+
 - Stable plugin paths use `dalnok:<id>`. Existing saved identifiers never change. Short IDs
   are accepted by the native editor registry for compatibility. Register new processors in
   the engine built-in catalog independently of editor registration.

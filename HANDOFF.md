@@ -1,4 +1,4 @@
-# Handoff: Dalnok (latest: 2026-12-10, Claude, core evolution A2)
+# Handoff: Dalnok (latest: 2026-12-10, Claude, core evolution A2 + A3)
 
 **Read first:** `CURRENT_STATE.md` (top entry), `docs/core-development/a2-workflow-and-laptop.md`,
 `docs/core-development/queues.md` (Claude / Codex / Freebuff / Owner queues), then
@@ -10,6 +10,8 @@
 - A2 commits: `05bf7be` edit bar, `91bc1b1` fitted mixer, `23d5a61` workspaces, `b15d8f3` Increase Contrast,
   monitoring hint, dial-text crash fix. Full GUI matrix 12/12 PASS (`/tmp/dalnok-m2-st9`).
 - Verify: `swift build`; `scripts/dev/selftest-matrix.sh -j 4 -o <dir>` (run only one matrix at a time).
+- A3 commits (`7979772`…`57c7b03`): six native effect editors ([A3](docs/core-development/a3-native-editors.md)),
+  tests in `SelfTest+Editors.swift` (`DALNOK_SELFTEST_ONLY=editors`). Full matrix 12/12 (`/tmp/dalnok-m5-full5`).
 - Plug-in undo/transactions remain unimplemented (Codex queue item 1). Don't add UI-level undo around them.
 
 ---
