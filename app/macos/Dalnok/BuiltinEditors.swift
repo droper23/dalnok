@@ -29,6 +29,8 @@ enum BuiltinEditors {
                                minimumSize: CGSize(width: 640, height: 420), make: ReverbEditor.init),
         "saturator": Registration(preferredSize: SaturatorEditor.preferredSize,
                                   minimumSize: CGSize(width: 620, height: 420), make: SaturatorEditor.init),
+        "limiter": Registration(preferredSize: LimiterEditor.preferredSize,
+                                minimumSize: CGSize(width: 600, height: 400), make: LimiterEditor.init),
         "compressor": Registration(preferredSize: CompressorEditor.preferredSize,
                                    minimumSize: CGSize(width: 640, height: 420), make: CompressorEditor.init),
     ]

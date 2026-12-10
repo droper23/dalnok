@@ -12,6 +12,7 @@ extension SelfTest {
         await delayEditor()
         await reverbEditor()
         await saturatorEditor()
+        await limiterEditor()
     }
 
     /// Writes a view to the run folder at 2× (editor snapshots for review).
@@ -401,6 +402,55 @@ extension SelfTest {
         saveView(editor, "saturator-editor.png")
         pw.window?.close()
         check(!editor.editorActive, "closing the window stops the Saturator polling")
+    }
+}
+
+extension SelfTest {
+    func limiterEditor() async {
+        typealias P = LimiterParams
+        let e = s.engine, h = e.handle
+        guard let track = s.tracks.first(where: { !$0.isInstrument && !$0.isBus })?.id else { return check(false, "limiter editor: an audio track") }
+        w.headers.select(track)
+        let slot = (try? s.addPlugin(track, path: "dalnok:limiter")) ?? 0
+        guard slot != 0 else { return check(false, "Dalnok Limiter inserts") }
+        defer { s.removePlugin(track, slot) }
+        let bad = mappingMismatches(slot, [P.gain, P.ceiling, P.release])
+        check(bad.isEmpty, "the Limiter editor maps every parameter as the engine does (\(bad.prefix(3)))")
+        w.openPluginWindow(track: track, slot: slot)
+        guard let pw = w.pluginWindows[slot], let editor = pw.builtinEditor as? LimiterEditor else { return check(false, "the Limiter's window shows its own editor") }
+        defer { pw.window?.close() }
+        editor.layoutSubtreeIfNeeded()
+        check(editor.dials.count == 3 && editor.dials.allSatisfy { editor.bounds.contains($0.view.frame) }, "three dials fit the editor")
+        pw.window?.setContentSize(CGSize(width: 600, height: 400)); editor.layoutSubtreeIfNeeded()
+        check(editor.dials.allSatisfy { editor.bounds.contains($0.view.frame) }, "and the minimum size")
+        pw.window?.setContentSize(LimiterEditor.preferredSize); editor.layoutSubtreeIfNeeded()
+        // Drag the ceiling down 3 dB on the staircase.
+        let view = editor.stairs, c0 = editor.plain(P.ceiling)
+        let pts = view.y(-3) - view.y(0)
+        func at(_ type: NSEvent.EventType, _ y: CGFloat) -> NSEvent {
+            NSEvent.mouseEvent(with: type, location: view.convert(CGPoint(x: view.bounds.midX, y: y), to: nil), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                               windowNumber: view.window?.windowNumber ?? 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+        }
+        view.mouseDown(with: at(.leftMouseDown, 100))
+        for k in 1...4 { view.mouseDragged(with: at(.leftMouseDragged, 100 + pts * CGFloat(k) / 4)) }
+        view.mouseUp(with: at(.leftMouseUp, 100 + pts))
+        check(abs(editor.plain(P.ceiling) - (c0 - 3)) < 0.15 && abs(view.ceilingDb - editor.plain(P.ceiling)) < 1e-9,
+              String(format: "dragging the staircase down lowers the ceiling 3 dB (%.1f → %.1f)", c0, editor.plain(P.ceiling)))
+        // Push the session into the ceiling: output peaks stay at or under it while the limiter reports reduction.
+        dalnok_plugin_set_parameter(h, slot, P.gain.id, CompressorParams.normalized(P.gain, 18))
+        dalnok_plugin_set_parameter(h, slot, P.ceiling.id, CompressorParams.normalized(P.ceiling, -6))
+        editor.setEditorActive(true)
+        e.seek(0); e.play()
+        let limiting = await waitUntil(timeout: 4) { editor.stairs.reduction > 1 && editor.stairs.outDb > -40 }
+        var worst = -90.0
+        for _ in 0..<10 { editor.tick(); worst = max(worst, editor.stairs.outDb); try? await Task.sleep(for: .milliseconds(30)) }
+        e.pause()
+        check(limiting && worst <= -6 + 0.1, String(format: "playing +18 dB into a −6 dB ceiling: −%.1f dB reduction, output peaks %.2f dBFS", editor.stairs.reduction, worst))
+        check(editor.history.readings.contains { $0 > 1 }, "the history shows the reduction the processor reported")
+        check(editor.loudness.reading.momentary.isFinite || editor.loudness.reading.short_term.isFinite, "the mix loudness reads the master's live meter")
+        saveView(editor, "limiter-editor.png")
+        pw.window?.close()
+        check(!editor.editorActive, "closing the window stops the Limiter polling")
     }
 }
 
