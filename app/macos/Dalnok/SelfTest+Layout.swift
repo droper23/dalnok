@@ -94,4 +94,28 @@ extension SelfTest {
         w.deleteWorkspaceItem(del)
         check(!Workspace.saved.contains { $0.name == "Selftest Layout" }, "Delete Workspace removes it")
     }
+
+    /// The mixer's latched peak readouts: they follow the meter's loudest peak, turn red over full scale, reset on a
+    /// click (one strip) or ⌥-click (all), and fill from the engine while playing.
+    func mixerPeaks() async {
+        if !MainWindowController.showMixer { w.toggleMixer(nil) }
+        defer { if MainWindowController.showMixer { w.toggleMixer(nil) } }
+        w.mixer.rebuild()
+        guard w.mixer.strips.count >= 2 else { return check(false, "mixer peaks: two strips") }
+        let a = w.mixer.strips[0], b = w.mixer.strips[1]
+        a.meter.resetMaxPeak(); b.meter.resetMaxPeak()
+        check(a.peakLabel.stringValue == "–", "a fresh peak readout shows nothing yet")
+        a.meter.push(0.5, 0.25)
+        check(a.peakLabel.stringValue == "−6.0" && a.peakLabel.textColor == Theme.text, "the readout latches the loudest peak (\(a.peakLabel.stringValue))")
+        a.meter.push(0.1, 0.1)
+        check(a.peakLabel.stringValue == "−6.0", "and holds it when the level falls")
+        b.meter.push(1.2, 0.3)
+        check(b.peakLabel.stringValue == "1.6" && b.peakLabel.textColor == Theme.clipRed, "a peak over full scale reads red (\(b.peakLabel.stringValue))")
+        a.peakLabel.mouseDown(with: NSEvent.mouseEvent(with: .leftMouseDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                                                       eventNumber: 0, clickCount: 1, pressure: 1)!)
+        check(a.peakLabel.stringValue == "–" && b.peakLabel.stringValue == "1.6", "a click resets only its own strip")
+        b.peakLabel.mouseDown(with: NSEvent.mouseEvent(with: .leftMouseDown, location: .zero, modifierFlags: [.option], timestamp: 0, windowNumber: 0, context: nil,
+                                                       eventNumber: 0, clickCount: 1, pressure: 1)!)
+        check(w.mixer.strips.allSatisfy { $0.peakLabel.stringValue == "–" }, "⌥-click resets every strip")
+    }
 }

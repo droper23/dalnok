@@ -50,6 +50,7 @@ extension SelfTest {
         await illustratedControls()
         await mixerFit() // after Illustrated Controls, which can rebuild the window
         await workspaces()
+        await mixerPeaks()
     }
 
     /// View ▸ Illustrated Controls: Atelier only; larger controls after a rebuild, and back.

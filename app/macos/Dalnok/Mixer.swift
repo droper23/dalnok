@@ -195,6 +195,8 @@ final class MixerPanel: NSView {
                 s.onInputMonitor = { [weak self] id in self?.onInputMonitor?(id) }
                 s.onOpenPlugin = { [weak self] t, slot in self?.onOpenPlugin?(t, slot) }
                 s.onAddPlugin = { [weak self] t in self?.onAddPlugin?(t) }
+                s.peakLabel.onResetAll = { [weak self] in self?.resetAllPeaks() }
+                s.peakLabel.onReset = { [weak s] in s?.meter.resetMaxPeak() }
                 stack.addArrangedSubview(s)
             }
             stack.addArrangedSubview(addBusButton)
@@ -241,6 +243,9 @@ final class MixerPanel: NSView {
         if !master.fader.tracking { master.fader.db = session.masterGainDb; master.dbLabel.stringValue = FaderControl.format(session.masterGainDb) }
     }
 
+    /// ⌥-click on any strip's peak readout: every strip starts over.
+    func resetAllPeaks() { strips.forEach { $0.meter.resetMaxPeak() } }
+
     func pushMeters(_ read: (DalnokTrackId) -> (Float, Float)) {
         for s in strips where !s.visibleRect.isEmpty { let (l, r) = read(s.trackId); s.meter.push(l, r) } // scrolled-off strips skip
     }
@@ -260,6 +265,8 @@ final class ChannelStrip: NSView {
     let fader = FaderControl()
     let meter = MeterView()
     let dbLabel = NSTextField(labelWithString: "")
+    /// The loudest peak since reset, latched (red at or over 0 dBFS). Click: reset; ⌥-click: reset every strip.
+    let peakLabel = PeakReadout()
     let mute = ToggleChip("M", on: Theme.muteOn, onText: Theme.onState(Theme.muteOn), help: "Mute")
     let solo = ToggleChip("S", on: Theme.soloOn, onText: Theme.onState(Theme.soloOn), help: "Solo")
     let arm = ToggleChip("R", on: Theme.recordOn, onText: Theme.onState(Theme.recordOn), help: "Record Enable")
@@ -349,7 +356,10 @@ final class ChannelStrip: NSView {
         chips.spacing = 1 // four chips (R I M S) must fit the 94 pt strip
         insertsStack.orientation = .vertical
         insertsStack.spacing = 1
-        for v in [output, routingScroll, panLabel, pan, faderRow, dbLabel, chips, scribble, name] as [NSView] {
+        meter.onMaxPeak = { [weak self] db in self?.peakLabel.db = db }
+        let levels = NSStackView(views: [dbLabel, peakLabel])
+        levels.spacing = 6
+        for v in [output, routingScroll, panLabel, pan, faderRow, levels, chips, scribble, name] as [NSView] {
             v.translatesAutoresizingMaskIntoConstraints = false
             addSubview(v)
         }
@@ -368,11 +378,11 @@ final class ChannelStrip: NSView {
             pan.widthAnchor.constraint(equalToConstant: 30), pan.heightAnchor.constraint(equalToConstant: 30),
             faderRow.topAnchor.constraint(equalTo: pan.bottomAnchor, constant: 6),
             faderRow.centerXAnchor.constraint(equalTo: centerXAnchor),
-            faderRow.bottomAnchor.constraint(equalTo: dbLabel.topAnchor, constant: -2),
+            faderRow.bottomAnchor.constraint(equalTo: levels.topAnchor, constant: -2),
             fader.widthAnchor.constraint(equalToConstant: Illustrated.size(44, 1.3)),
             meter.widthAnchor.constraint(equalToConstant: 14),
-            dbLabel.bottomAnchor.constraint(equalTo: chips.topAnchor, constant: -4),
-            dbLabel.centerXAnchor.constraint(equalTo: centerXAnchor),
+            levels.bottomAnchor.constraint(equalTo: chips.topAnchor, constant: -4),
+            levels.centerXAnchor.constraint(equalTo: centerXAnchor),
             chips.bottomAnchor.constraint(equalTo: scribble.topAnchor, constant: -6),
             chips.centerXAnchor.constraint(equalTo: centerXAnchor),
             scribble.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -6),
@@ -714,4 +724,32 @@ final class MasterStrip: NSView {
         Theme.accent.setFill(); NSRect(x: 0, y: 0, width: bounds.width, height: 3).fill()
         Theme.separator.setFill(); NSRect(x: 0, y: 0, width: 1, height: bounds.height).fill()
     }
+}
+
+/// A strip's latched peak: the loudest level since the last reset, red at or over full scale.
+@MainActor
+final class PeakReadout: NSTextField {
+    var db: Float = -120 { didSet { show() } }
+    /// ⌥-click: every strip (the mixer sets this).
+    var onResetAll: (() -> Void)?
+    var onReset: (() -> Void)?
+    init() {
+        super.init(frame: .zero)
+        isEditable = false; isBordered = false; drawsBackground = false; isSelectable = false
+        font = Theme.mono(10)
+        alignment = .center
+        toolTip = "Loudest peak since reset (red: clipped). Click to reset; ⌥-click resets every strip"
+        setAccessibilityLabel("Peak")
+        show()
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    private func show() {
+        stringValue = db <= -119 ? "–" : String(format: "%.1f", db).replacingOccurrences(of: "-", with: "−")
+        textColor = db >= 0 ? Theme.clipRed : db > -119 ? Theme.text : Theme.textFaint
+        setAccessibilityValue(db <= -119 ? "no signal yet" : String(format: "%.1f dB%@", db, db >= 0 ? ", clipped" : ""))
+    }
+    override func mouseDown(with event: NSEvent) {
+        if event.modifierFlags.contains(.option) { onResetAll?() } else { onReset?() }
+    }
+    override func accessibilityPerformPress() -> Bool { onReset?(); return true }
 }

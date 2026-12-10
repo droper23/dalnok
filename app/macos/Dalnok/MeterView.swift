@@ -9,6 +9,10 @@ final class MeterView: NSView {
     private var holdDb: (Float, Float) = (-120, -120)
     private var holdTime: (Double, Double) = (0, 0)
     private(set) var clipped = false
+    /// The loudest peak since the last reset (dBFS), for the mixer's latched readout; −120 = nothing yet.
+    private(set) var maxPeakDb: Float = -120
+    var onMaxPeak: ((Float) -> Void)?
+    func resetMaxPeak() { maxPeakDb = -120; onMaxPeak?(maxPeakDb) }
     private var last = CACurrentMediaTime()
     var vertical = false
     /// Atelier's master in the control bar (audit B4): an engraved arc with a needle instead of two columns.
@@ -28,6 +32,8 @@ final class MeterView: NSView {
         if levelDb.0 >= holdDb.0 || now - holdTime.0 > 1.5 { holdDb.0 = levelDb.0; holdTime.0 = now }
         if levelDb.1 >= holdDb.1 || now - holdTime.1 > 1.5 { holdDb.1 = levelDb.1; holdTime.1 = now }
         if l >= 1 || r >= 1 { clipped = true }
+        let peak = max(db(l), db(r))
+        if peak > maxPeakDb + 0.05 { maxPeakDb = peak; onMaxPeak?(peak) }
         // Silence and a settled meter draw nothing new (the review: 60 redraws a second of an unchanged meter).
         func shown(_ d: Float) -> Float { max(Self.floorDb - 1, d) }
         if shown(before.0.0) != shown(levelDb.0) || shown(before.0.1) != shown(levelDb.1) || shown(before.1.0) != shown(holdDb.0)
