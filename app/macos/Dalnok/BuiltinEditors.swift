@@ -21,6 +21,8 @@ enum BuiltinEditors {
                                       minimumSize: CGSize(width: 640, height: 380), make: GuitarStudioEditor.init),
         "guitar-tune": Registration(preferredSize: GuitarTuneEditor.preferredSize,
                                     minimumSize: CGSize(width: 640, height: 380), make: GuitarTuneEditor.init),
+        "channel-eq": Registration(preferredSize: ChannelEQEditor.preferredSize,
+                                   minimumSize: CGSize(width: 660, height: 440), make: ChannelEQEditor.init),
         "compressor": Registration(preferredSize: CompressorEditor.preferredSize,
                                    minimumSize: CGSize(width: 640, height: 420), make: CompressorEditor.init),
     ]

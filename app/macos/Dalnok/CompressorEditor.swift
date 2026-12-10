@@ -445,6 +445,9 @@ final class SpaceSwitch: NSView {
     static let size = CGSize(width: 104, height: 34)
     let title: String
     var isOn = false { didSet { if isOn != oldValue { needsDisplay = true; setAccessibilityValue(isOn ? 1 : 0) } } }
+    /// A selector key (the EQ's bands): the chosen one sits pressed in, ringed in its lamp colour.
+    var isSelected = false { didSet { if isSelected != oldValue { needsDisplay = true; setAccessibilitySelected(isSelected) } } }
+    var lampColor = Space.orange { didSet { needsDisplay = true } }
     var onPress: (() -> Void)?
     private var down = false
     init(title: String) {
@@ -459,11 +462,13 @@ final class SpaceSwitch: NSView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
-        let key = Space.rounded(bounds.insetBy(dx: 3, dy: 3).offsetBy(dx: down ? 0.5 : 0, dy: down ? 1 : 0), 9)
-        Space.plastic(ctx, key, lift: down ? 0.15 : 0.35)
-        Space.lamp(ctx, CGPoint(x: 18, y: bounds.midY + (down ? 1 : 0)), Space.orange, lit: isOn)
-        Space.text(title, CGRect(x: 28, y: bounds.midY - 6 + (down ? 1 : 0), width: bounds.width - 32, height: 12), font: Space.font(8.5, .bold),
-                   color: isOn ? Space.ink : Space.inkDim, align: .left, kern: 1)
+        let sunk = down || isSelected
+        let key = Space.rounded(bounds.insetBy(dx: 3, dy: 3).offsetBy(dx: sunk ? 0.5 : 0, dy: sunk ? 1 : 0), 9)
+        Space.plastic(ctx, key, lift: sunk ? 0.15 : 0.35)
+        if isSelected { ctx.addPath(key); ctx.setStrokeColor(lampColor.withAlphaComponent(0.9).cgColor); ctx.setLineWidth(1.6); ctx.strokePath() }
+        Space.lamp(ctx, CGPoint(x: 18, y: bounds.midY + (sunk ? 1 : 0)), lampColor, lit: isOn)
+        Space.text(title, CGRect(x: 28, y: bounds.midY - 6 + (sunk ? 1 : 0), width: bounds.width - 32, height: 12), font: Space.font(8.5, .bold),
+                   color: isOn || isSelected ? Space.ink : Space.inkDim, align: .left, kern: 1)
     }
     override func mouseDown(with event: NSEvent) { down = true; needsDisplay = true }
     override func mouseUp(with event: NSEvent) {

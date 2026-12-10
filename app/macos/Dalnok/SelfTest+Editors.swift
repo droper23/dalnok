@@ -8,6 +8,7 @@ import DalnokEngine
 extension SelfTest {
     func nativeEffectEditors() async {
         await compressorEditor()
+        await channelEQEditor()
     }
 
     /// Writes a view to the run folder at 2× (editor snapshots for review).
@@ -121,4 +122,96 @@ extension SelfTest {
         pw.window?.close()
         check(!editor.editorActive, "closing the window stops the editor polling")
     }
+
+    private func channelEQEditor() async {
+        typealias P = ChannelEQParams
+        let e = s.engine, h = e.handle
+        guard let track = s.tracks.first(where: { !$0.isInstrument && !$0.isBus })?.id else { return check(false, "EQ editor: an audio track") }
+        w.headers.select(track)
+        let slot = (try? s.addPlugin(track, path: "dalnok:channel-eq")) ?? 0
+        guard slot != 0 else { return check(false, "Dalnok Channel EQ inserts") }
+        defer { s.removePlugin(track, slot) }
+        w.openPluginWindow(track: track, slot: slot)
+        guard let pw = w.pluginWindows[slot], let editor = pw.builtinEditor as? ChannelEQEditor else {
+            return check(false, "the Channel EQ's window shows its own editor")
+        }
+        defer { pw.window?.close() }
+        editor.layoutSubtreeIfNeeded()
+        // Mapping against the engine's own text (frequency, gain, Q of a peak band).
+        var bad: [String] = []
+        let peak = P.bands[3]
+        for (id, f) in [(peak.base + 1, P.freq), (peak.base + 2, P.gain), (peak.base + 3, P.q)] as [(UInt32, (Double) -> Double)] {
+            for n in [0.0, 0.42, 1.0] {
+                var buf = [CChar](repeating: 0, count: 64)
+                guard dalnok_plugin_parameter_text(h, slot, id, n, &buf, 64) == DALNOK_OK else { bad.append("\(id) no text"); continue }
+                let text = String(cString: buf).replacingOccurrences(of: "−", with: "-")
+                let k = text.contains("kHz") ? 1000.0 : 1
+                let v = text.split(whereSeparator: { !"0123456789.-".contains($0) }).first.flatMap { Double($0) }.map { $0 * k }
+                if let v, abs(v - f(n)) <= max(0.011, abs(f(n)) * 0.006) { continue }
+                bad.append("\(id)@\(n): \(text) vs \(f(n))")
+            }
+        }
+        check(bad.isEmpty, "the EQ editor maps frequency, gain and Q as the engine does (\(bad.prefix(3)))")
+        check(editor.keys.count == 8 && editor.dials.count == 4 && editor.screen.handles.count == 8, "eight band keys, four dials and eight handles")
+        check(editor.keys.allSatisfy { editor.bounds.contains($0.frame) } && editor.dials.allSatisfy { editor.bounds.contains($0.frame) }, "controls fit the preferred size")
+        pw.window?.setContentSize(CGSize(width: 660, height: 440))
+        editor.layoutSubtreeIfNeeded()
+        check(editor.keys.allSatisfy { editor.bounds.contains($0.frame) } && editor.screen.frame.width > 500, "and the minimum size")
+        pw.window?.setContentSize(ChannelEQEditor.preferredSize)
+        editor.layoutSubtreeIfNeeded()
+        // Drag Peak 2's handle to 1 kHz, +6 dB: the engine's response peaks there.
+        let screen = editor.screen
+        func at(_ type: NSEvent.EventType, _ p: CGPoint, clicks: Int = 1, mods: NSEvent.ModifierFlags = []) -> NSEvent {
+            NSEvent.mouseEvent(with: type, location: screen.convert(p, to: nil), modifierFlags: mods, timestamp: ProcessInfo.processInfo.systemUptime,
+                               windowNumber: screen.window?.windowNumber ?? 0, context: nil, eventNumber: 0, clickCount: clicks, pressure: 1)!
+        }
+        guard let handle = screen.handles.first(where: { $0.index == 3 }) else { return check(false, "Peak 2 has a handle") }
+        let from = screen.point(of: handle), to = CGPoint(x: screen.x(1000), y: screen.y(6))
+        screen.mouseDown(with: at(.leftMouseDown, from))
+        for k in 1...8 { screen.mouseDragged(with: at(.leftMouseDragged, CGPoint(x: from.x + (to.x - from.x) * CGFloat(k) / 8, y: from.y + (to.y - from.y) * CGFloat(k) / 8))) }
+        screen.mouseUp(with: at(.leftMouseUp, to))
+        let moved = screen.handles[3]
+        check(abs(log2(moved.hz / 1000)) < 0.03 && abs(moved.db - 6) < 0.3 && editor.selected == 3,
+              String(format: "dragging handle 4 moves Peak 2 to %.0f Hz, %+.1f dB and selects it", moved.hz, moved.db))
+        var hz = [1000.0, 100.0], db = [0.0, 0.0]
+        dalnok_plugin_response(h, slot, &hz, 2, &db)
+        let i1k = ChannelEQ.nearest(EQScreen.frequencies, 1000)
+        check(abs(db[0] - 6) < 1 && abs(editor.screen.response[i1k] - db[0]) < 0.5,
+              String(format: "the engine's response is +%.1f dB at 1 kHz and the screen draws that curve", db[0]))
+        // Q: ⌥-drag up narrows; scroll works too.
+        let q0 = P.q(editor.value(P.bands[3].base + 3))
+        screen.mouseDown(with: at(.leftMouseDown, to, mods: .option))
+        screen.mouseDragged(with: at(.leftMouseDragged, CGPoint(x: to.x, y: to.y - 60), mods: .option))
+        screen.mouseUp(with: at(.leftMouseUp, CGPoint(x: to.x, y: to.y - 60), mods: .option))
+        let q1 = P.q(editor.value(P.bands[3].base + 3))
+        check(abs(q1 / q0 - 2) < 0.1, String(format: "⌥-dragging a handle up doubles its Q (%.2f → %.2f)", q0, q1))
+        // Double-click switches the band off: the response is flat again at 1 kHz.
+        screen.mouseDown(with: at(.leftMouseDown, screen.point(of: screen.handles[3]), clicks: 2))
+        screen.mouseUp(with: at(.leftMouseUp, screen.point(of: screen.handles[3]), clicks: 2))
+        dalnok_plugin_response(h, slot, &hz, 2, &db)
+        check(!screen.handles[3].on && !editor.keys[3].isOn && abs(db[0]) < 0.5, String(format: "double-clicking the handle switches the band off (%.2f dB at 1 kHz)", db[0]))
+        _ = editor.onSwitch.accessibilityPerformPress()
+        check(screen.handles[3].on, "the BAND ON key switches it back on")
+        // Band keys choose what the dials edit.
+        _ = editor.keys[7].accessibilityPerformPress()
+        check(editor.selected == 7 && editor.keys[7].isSelected && editor.dials.first?.accessibilityLabel() == "High Cut Frequency" && editor.dials[1].steps > 0,
+              "the High Cut key puts its frequency and slope on the dials")
+        _ = editor.keys[3].accessibilityPerformPress()
+        // Live spectrum while playing.
+        editor.setEditorActive(true)
+        e.seek(0); e.play()
+        let measured = await waitUntil(timeout: 4) { editor.screen.spectrum != nil }
+        e.pause()
+        check(measured, "playing, the screen shows the measured output spectrum")
+        saveView(editor, "channel-eq-editor.png")
+        check(editor.keys.allSatisfy { ($0.accessibilityLabel() ?? "").hasPrefix("Edit ") } && (screen.accessibilityValue() as? String)?.contains("Peak 2") == true,
+              "band keys and the curve are described for VoiceOver")
+        pw.window?.close()
+        check(!editor.editorActive, "closing the window stops the EQ polling")
+    }
+}
+
+/// Self-test helper for nearest grid index.
+enum ChannelEQ {
+    static func nearest(_ xs: [Double], _ v: Double) -> Int { xs.indices.min { abs(xs[$0] - v) < abs(xs[$1] - v) } ?? 0 }
 }
