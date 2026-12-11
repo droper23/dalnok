@@ -19,6 +19,7 @@ reviewer mistook it for a spectrum.
 | Reverb | Space (8 lines), decay by frequency (MODEL), tail | Real line lengths × Size and per-pass gains; Decay with damping loss per pass; tapped in/out RMS | Drag space: size; drag decay: decay |
 | Saturator | Curve with measured samples, harmonics 2–9 + THD | Engine shapers (soft/hard/tube) at drive/output; DFT of the curve for a sine at the measured input peak | Drag curve: drive; Soft/Hard/Tube keys |
 | Limiter | Gain-staging staircase, reduction history, mix loudness | Measured in/out peaks, input + Gain, reported reduction (one 1 s hold); master EBU R128 meter (labelled as the whole mix) | Drag staircase: ceiling |
+| Gate | Hysteresis loop, input level with reported closing, envelope model | Engine open/close levels (threshold, hysteresis), Range floor; tapped input/output peaks; reported reduction; closed form of the engine's attack/hold/release recursion | Drag loop: threshold (x), range (y) |
 
 All six share the white-plastic/black-glass kit of the guitar editors (`SpaceKit.swift`). Each has its own screens,
 so they read as one collection without looking alike. All register through `BuiltinEditors` and poll at 30 Hz
@@ -52,4 +53,17 @@ audio track silent at the plug-in input. The Limiter's strict check exposed this
   be detected. Consider a `dalnok_plugin_describe` hook (Codex).
 - Not judged by ear, and not used by a person with a mouse on the owner's display. The editors are not in the
   device panel; they open from Open.
-- Still generic Controls: Gate, Filter, Chorus, Utility, Analyzer, Pitch Correct, Synth, Sampler, Drums.
+- Still generic Controls: Filter, Chorus, Utility, Analyzer, Pitch Correct, Synth, Sampler, Drums.
+
+## Update 2026-12-10: Gate, and live checks that don't depend on the desktop
+
+![Gate](evidence/a3-gate-editor.png)
+
+The Gate editor's envelope model is checked against a copy of the engine's per-sample loop at 48 kHz (worst
+difference 0.0000 in linear gain). With a sidechain key the tapped input isn't the key, so the measured point is
+hidden and the key screen names the keying track.
+
+Editors poll only while Dalnok is active and their window visible (`PluginWindow.swift`). During a batch run with
+another app in front (the owner was playing a game) they correctly stopped, and the live checks starved. Those checks
+now tick the editor themselves when it isn't active (`waitLive`), so they measure the engine either way. Editor-only
+runs: 71/71 in Graphite and Prism Light, 4–5 s each (were 36–59 s while starving).

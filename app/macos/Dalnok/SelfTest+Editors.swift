@@ -35,6 +35,20 @@ extension SelfTest {
         await reverbEditor(track)
         await saturatorEditor(track)
         await limiterEditor(track)
+        await gateEditor(track)
+    }
+
+    /// Waits for live data in an editor. An editor polls only while Dalnok is the active app and its window is visible
+    /// (PluginWindow); when another app is in front (a batch run on a machine in use), the test reads the engine on
+    /// the editor's 30 Hz schedule itself, so the checks still measure the engine rather than the desktop.
+    func waitLive(_ editor: some LiveEditor, timeout: Double = 8, _ condition: () -> Bool) async -> Bool {
+        let end = Date().addingTimeInterval(timeout)
+        while !condition() {
+            if Date() > end { return false }
+            if !editor.editorActive { editor.tick() }
+            try? await Task.sleep(for: .milliseconds(33))
+        }
+        return true
     }
 
     /// Plays from the start of `track`'s first clip (earlier steps of the full run move clips, so 0 can be silence).
@@ -141,7 +155,7 @@ extension SelfTest {
         dalnok_plugin_set_parameter(h, slot, P.ratio.id, P.normalized(P.ratio, 10))
         editor.setEditorActive(true)
         playFromFirstClip(track)
-        let compressed = await waitUntil(timeout: 8) { editor.reduction > 1 && editor.history.readings.count > 3 && !editor.transfer.trail.isEmpty }
+        let compressed = await waitLive(editor) { editor.reduction > 1 && editor.history.readings.count > 3 && !editor.transfer.trail.isEmpty }
         e.pause()
         check(compressed, String(format: "playing, the editor shows the processor's gain reduction (%.1f dB, %d readings, %d points)",
                                  editor.reduction, editor.history.readings.count, editor.transfer.trail.count))
@@ -231,7 +245,7 @@ extension SelfTest {
         // Live spectrum while playing.
         editor.setEditorActive(true)
         playFromFirstClip(track)
-        let measured = await waitUntil(timeout: 8) { editor.screen.spectrum != nil }
+        let measured = await waitLive(editor) { editor.screen.spectrum != nil }
         e.pause()
         check(measured, "playing, the screen shows the measured output spectrum")
         saveView(editor, "channel-eq-editor.png")
@@ -316,7 +330,7 @@ extension SelfTest {
         _ = editor.pingPong.accessibilityPerformPress()
         editor.setEditorActive(true)
         playFromFirstClip(track)
-        let heard = await waitUntil(timeout: 8) { editor.output.recentPeak > -60 }
+        let heard = await waitLive(editor) { editor.output.recentPeak > -60 }
         e.pause()
         check(heard, String(format: "playing, the output screen shows the plug-in's measured level (%.0f dB)", editor.output.recentPeak))
         saveView(editor, "delay-editor.png")
@@ -368,7 +382,7 @@ extension SelfTest {
               String(format: "dragging up doubles the decay (%.2f → %.2f s) and enlarges the space (%.0f → %.0f%%)", d0, editor.plain(P.decay), s0, editor.plain(P.size)))
         editor.setEditorActive(true)
         playFromFirstClip(track)
-        let rang = await waitUntil(timeout: 8) { (editor.tail.output.last ?? -90) > -70 && editor.tail.output.count > 5 }
+        let rang = await waitLive(editor) { (editor.tail.output.last ?? -90) > -70 && editor.tail.output.count > 5 }
         e.pause()
         check(rang, String(format: "playing, the tail screen shows the measured output (%.0f dB)", editor.tail.output.last ?? -90))
         saveView(editor, "reverb-editor.png")
@@ -420,7 +434,7 @@ extension SelfTest {
         check(abs(editor.plain(P.drive) - (d0 + 6)) < 0.2, String(format: "dragging the curve up adds drive (%.1f → %.1f dB)", d0, editor.plain(P.drive)))
         editor.setEditorActive(true)
         playFromFirstClip(track)
-        let heard = await waitUntil(timeout: 8) { !editor.curve.samples.isEmpty && editor.harmonics.settings.measured }
+        let heard = await waitLive(editor) { !editor.curve.samples.isEmpty && editor.harmonics.settings.measured }
         e.pause()
         check(heard, "playing, measured samples sit on the curve and the harmonics follow the input level")
         saveView(editor, "saturator-editor.png")
@@ -464,7 +478,7 @@ extension SelfTest {
         dalnok_plugin_set_parameter(h, slot, P.ceiling.id, CompressorParams.normalized(P.ceiling, -6))
         editor.setEditorActive(true)
         playFromFirstClip(track)
-        let limiting = await waitUntil(timeout: 8) { editor.stairs.reduction > 1 && editor.stairs.outDb > -40 }
+        let limiting = await waitLive(editor) { editor.stairs.reduction > 1 && editor.stairs.outDb > -40 }
         var worst = -90.0
         for _ in 0..<10 { editor.tick(); worst = max(worst, editor.stairs.outDb); try? await Task.sleep(for: .milliseconds(30)) }
         e.pause()
@@ -475,9 +489,83 @@ extension SelfTest {
         pw.window?.close()
         check(!editor.editorActive, "closing the window stops the Limiter polling")
     }
+
+    func gateEditor(_ track: DalnokTrackId) async {
+        typealias P = GateParams
+        let e = s.engine, h = e.handle
+        w.headers.select(track)
+        let slot = (try? s.addPlugin(track, path: "dalnok:gate")) ?? 0
+        guard slot != 0 else { return check(false, "Dalnok Gate inserts") }
+        defer { s.removePlugin(track, slot) }
+        let bad = mappingMismatches(slot, [P.threshold, P.range, P.attack, P.hold, P.release, P.hysteresis])
+        check(bad.isEmpty, "the Gate editor maps every parameter as the engine does (\(bad.prefix(3)))")
+        // The envelope model against the engine's per-sample loop (Gate::process), run here at 48 kHz.
+        let st = GateParams.Settings(threshold: -30, range: -40, attackMs: 2, holdMs: 30, releaseMs: 50, hysteresis: 6)
+        do {
+            let rate = 48_000.0, open = pow(10, st.threshold / 20), close = pow(10, st.close / 20), floor = st.floor
+            let ac = 1 - exp(-1 / (st.attackMs * 1e-3 * rate)), rc = 1 - exp(-1 / (st.releaseMs * 1e-3 * rate))
+            let holdFrames = Int(st.holdMs * 1e-3 * rate), onFrames = Int(st.onMs * 1e-3 * rate)
+            var isOpen = false, holdLeft = 0, gain = floor, worst = 0.0
+            for n in 0..<Int(st.windowMs * 1e-3 * rate) {
+                let level = n < onFrames ? 0.1 : 0.001
+                if level >= open { isOpen = true; holdLeft = holdFrames } else if isOpen && level < close { if holdLeft > 0 { holdLeft -= 1 } else { isOpen = false } }
+                gain += ((isOpen ? 1 : floor) > gain ? ac : rc) * ((isOpen ? 1 : floor) - gain)
+                worst = max(worst, abs(gain - GateParams.gain(at: Double(n + 1) / rate * 1000, st)))
+            }
+            check(worst < 0.01, String(format: "the envelope model follows the engine's attack, hold and release loop (worst %.4f)", worst))
+        }
+        w.openPluginWindow(track: track, slot: slot)
+        guard let pw = w.pluginWindows[slot], let editor = pw.builtinEditor as? GateEditor else { return check(false, "the Gate's window shows its own editor") }
+        defer { pw.window?.close() }
+        editor.layoutSubtreeIfNeeded()
+        check(editor.dials.count == 6 && editor.dials.allSatisfy { editor.bounds.contains($0.view.frame) }, "six dials fit the Gate editor")
+        pw.window?.setContentSize(CGSize(width: 620, height: 400)); editor.layoutSubtreeIfNeeded()
+        check(editor.dials.allSatisfy { editor.bounds.contains($0.view.frame) }, "and the minimum size")
+        pw.window?.setContentSize(GateEditor.preferredSize); editor.layoutSubtreeIfNeeded()
+        // Drag right on the hysteresis screen: the threshold rises 10 dB.
+        let view = editor.loop, t0 = editor.plain(P.threshold)
+        let pts = view.x(-30) - view.x(-40)
+        func at(_ type: NSEvent.EventType, _ x: CGFloat) -> NSEvent {
+            NSEvent.mouseEvent(with: type, location: view.convert(CGPoint(x: x, y: view.bounds.midY), to: nil), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                               windowNumber: view.window?.windowNumber ?? 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+        }
+        view.mouseDown(with: at(.leftMouseDown, 60))
+        for k in 1...4 { view.mouseDragged(with: at(.leftMouseDragged, 60 + pts * CGFloat(k) / 4)) }
+        view.mouseUp(with: at(.leftMouseUp, 60 + pts))
+        check(abs(editor.plain(P.threshold) - (t0 + 10)) < 0.2 && abs(view.settings.threshold - editor.plain(P.threshold)) < 1e-9,
+              String(format: "dragging the hysteresis screen right raises the threshold 10 dB (%.1f → %.1f)", t0, editor.plain(P.threshold)))
+        // Live: −12 dBFS bursts with 300 ms gaps through a −30 dB threshold: open on the bursts, closed between them.
+        dalnok_plugin_set_parameter(h, slot, P.threshold.id, CompressorParams.normalized(P.threshold, -30))
+        dalnok_plugin_set_parameter(h, slot, P.range.id, CompressorParams.normalized(P.range, -60))
+        dalnok_plugin_set_parameter(h, slot, P.hold.id, CompressorParams.normalized(P.hold, 10))
+        dalnok_plugin_set_parameter(h, slot, P.release.id, CompressorParams.normalized(P.release, 20))
+        editor.setEditorActive(true)
+        playFromFirstClip(track)
+        let gated = await waitLive(editor) {
+            editor.key.reductions.contains { $0 >= 20 } && editor.key.reductions.contains { $0 < 1 } && !editor.loop.trail.isEmpty
+        }
+        e.pause()
+        let open = editor.loop.trail.filter { $0.0 > -20 }
+        check(gated, String(format: "playing, the gate reports closing between bursts and opening on them (deepest %.0f dB, %d readings)",
+                            editor.key.reductions.max() ?? 0, editor.key.reductions.count))
+        check(!open.isEmpty && open.allSatisfy { $0.1 > -1.5 }, "measured points on the bursts sit on the open branch (\(open.suffix(3).map { String(format: "%.1f", $0.1) }))")
+        saveView(editor, "gate-editor.png")
+        pw.window?.close()
+        check(!editor.editorActive, "closing the window stops the Gate polling")
+    }
 }
 
 /// Self-test helper for nearest grid index.
 enum ChannelEQ {
     static func nearest(_ xs: [Double], _ v: Double) -> Int { xs.indices.min { abs(xs[$0] - v) < abs(xs[$1] - v) } ?? 0 }
 }
+
+/// Editors whose live readings the self-test can pump when their window can't be active.
+@MainActor protocol LiveEditor { var editorActive: Bool { get }; func tick() }
+extension CompressorEditor: LiveEditor {}
+extension ChannelEQEditor: LiveEditor {}
+extension DelayEditor: LiveEditor {}
+extension ReverbEditor: LiveEditor {}
+extension SaturatorEditor: LiveEditor {}
+extension LimiterEditor: LiveEditor {}
+extension GateEditor: LiveEditor {}

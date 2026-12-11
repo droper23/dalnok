@@ -7,8 +7,7 @@ Source of most items: four independent A2 reviews (see [A2](a2-workflow-and-lapt
 ## Claude: design, creative interfaces, interaction architecture
 
 1. **Native editors for the rest of the collection.** Done in A3: Compressor, Channel EQ, Delay, Reverb, Saturator,
-   Limiter ([A3](a3-native-editors.md)). Next: Gate (reuse the compressor's history + a hysteresis/hold diagram),
-   Filter (the SVF's exact response), Chorus, Utility, Analyzer, Pitch Correct, then Synth (modulation workflow),
+   Limiter ([A3](a3-native-editors.md)), Gate (2026-12-10). Next: Filter (the SVF's exact response), Chorus, Utility, Analyzer, Pitch Correct, then Synth (modulation workflow),
    Sampler and Drums. Same rule: only real data or exact parameter maths; label models.
 2. **Mixer strip gain staging:** peak hold done (`7f63d11`). Still open: trim and Ø on the strip (phase is in the
    Inspector only, `Inspector.swift:52`; trim needs Codex-4).
