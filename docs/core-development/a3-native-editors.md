@@ -20,6 +20,7 @@ reviewer mistook it for a spectrum.
 | Saturator | Curve with measured samples, harmonics 2–9 + THD | Engine shapers (soft/hard/tube) at drive/output; DFT of the curve for a sine at the measured input peak | Drag curve: drive; Soft/Hard/Tube keys |
 | Limiter | Gain-staging staircase, reduction history, mix loudness | Measured in/out peaks, input + Gain, reported reduction (one 1 s hold); master EBU R128 meter (labelled as the whole mix) | Drag staircase: ceiling |
 | Gate | Hysteresis loop, input level with reported closing, envelope model | Engine open/close levels (threshold, hysteresis), Range floor; tapped input/output peaks; reported reduction; closed form of the engine's attack/hold/release recursion | Drag loop: threshold (x), range (y) |
+| Filter | Response, z-plane, phase | Exact TPT state-variable response (analog prototype at Ω = tan(πf/rate)/g, with Mix); its digital poles/zeros; measured output/input at the input spectrum's peaks only | Drag response: cutoff (x), resonance (y); type keys |
 
 All six share the white-plastic/black-glass kit of the guitar editors (`SpaceKit.swift`). Each has its own screens,
 so they read as one collection without looking alike. All register through `BuiltinEditors` and poll at 30 Hz
@@ -53,7 +54,7 @@ audio track silent at the plug-in input. The Limiter's strict check exposed this
   be detected. Consider a `dalnok_plugin_describe` hook (Codex).
 - Not judged by ear, and not used by a person with a mouse on the owner's display. The editors are not in the
   device panel; they open from Open.
-- Still generic Controls: Filter, Chorus, Utility, Analyzer, Pitch Correct, Synth, Sampler, Drums.
+- Still generic Controls: Chorus, Utility, Analyzer, Pitch Correct, Synth, Sampler, Drums.
 
 ## Update 2026-12-10: Gate, and live checks that don't depend on the desktop
 
@@ -67,3 +68,17 @@ Editors poll only while Dalnok is active and their window visible (`PluginWindow
 another app in front (the owner was playing a game) they correctly stopped, and the live checks starved. Those checks
 now tick the editor themselves when it isn't active (`waitLive`), so they measure the engine either way. Editor-only
 runs: 71/71 in Graphite and Prism Light, 4–5 s each (were 36–59 s while starving).
+
+## Update 2026-12-10: Filter
+
+![Filter](evidence/a3-filter-editor.png)
+
+The Filter's response is exact without an engine hook: the engine's state-variable filter is a bilinear
+(topology-preserving) design, so its response is the analog prototype at a warped frequency. Self-test: that
+formula against a copy of the engine's loop on sines (worst 0.036 dB over seven type/cutoff/Q/mix cases); the
+z-plane's poles and zeros reproduce the same magnitude shape (spread 3e-13) with notch zeros on the circle at the
+cutoff; live, the response measured from the signal at 220 Hz is 6.1 dB where the curve says 6.0 dB.
+
+A first version drew measured dots at every band with input energy, and the bands beside the 220 Hz tone showed
+that tone's gain at the wrong frequencies (up to +2 dB off the curve). Dots are now drawn only at the input
+spectrum's local peaks, placed at the band's power-weighted frequency; the test requires exactly one dot at 220 Hz.

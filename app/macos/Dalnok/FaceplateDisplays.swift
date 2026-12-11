@@ -479,6 +479,15 @@ final class SpectrumAnalyzer {
         guard let i = band(inPower, hz, rate, 1.0 / 6), let o = band(outPower, hz, rate, 1.0 / 6), i > floor else { return nil }
         return 10 * log10((o + 1e-20) / i)
     }
+    /// Input power in a band and its power-weighted centre frequency (where a tone in that band actually sits).
+    func inputBand(at hz: Double, rate: Double, octaves: Double) -> (power: Float, centre: Double)? {
+        let binHz = rate / Double(Self.n)
+        let lo = max(1, Int(hz * pow(2, -octaves / 2) / binHz)), hi = min(inPower.count - 1, max(lo, Int(hz * pow(2, octaves / 2) / binHz)))
+        guard lo <= hi else { return nil }
+        var sum: Float = 0, moment = 0.0
+        for i in lo...hi { sum += inPower[i]; moment += Double(inPower[i]) * Double(i) * binHz }
+        return sum > 0 ? (sum / Float(hi - lo + 1), moment / Double(sum)) : nil
+    }
     /// Loudest input band power, for choosing a validity floor.
     var inputPeak: Float { inPower.max() ?? 0 }
 

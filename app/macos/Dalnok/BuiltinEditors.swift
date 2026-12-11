@@ -31,6 +31,8 @@ enum BuiltinEditors {
                                   minimumSize: CGSize(width: 620, height: 420), make: SaturatorEditor.init),
         "limiter": Registration(preferredSize: LimiterEditor.preferredSize,
                                 minimumSize: CGSize(width: 600, height: 400), make: LimiterEditor.init),
+        "filter": Registration(preferredSize: FilterEditor.preferredSize,
+                               minimumSize: CGSize(width: 660, height: 420), make: FilterEditor.init),
         "gate": Registration(preferredSize: GateEditor.preferredSize,
                              minimumSize: CGSize(width: 620, height: 400), make: GateEditor.init),
         "compressor": Registration(preferredSize: CompressorEditor.preferredSize,

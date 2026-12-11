@@ -36,6 +36,7 @@ extension SelfTest {
         await saturatorEditor(track)
         await limiterEditor(track)
         await gateEditor(track)
+        await filterEditor(track)
     }
 
     /// Waits for live data in an editor. An editor polls only while Dalnok is the active app and its window is visible
@@ -553,6 +554,91 @@ extension SelfTest {
         pw.window?.close()
         check(!editor.editorActive, "closing the window stops the Gate polling")
     }
+
+    func filterEditor(_ track: DalnokTrackId) async {
+        typealias P = FilterParams
+        let e = s.engine, h = e.handle
+        w.headers.select(track)
+        let slot = (try? s.addPlugin(track, path: "dalnok:filter")) ?? 0
+        guard slot != 0 else { return check(false, "Dalnok Filter inserts") }
+        defer { s.removePlugin(track, slot) }
+        let bad = mappingMismatches(slot, [P.cutoff, P.resonance, P.mix])
+        let names = (0..<4).map { i -> String in
+            var buf = [CChar](repeating: 0, count: 64); _ = dalnok_plugin_parameter_text(h, slot, P.type, Double(i) / 3, &buf, 64); return String(cString: buf).uppercased()
+        }
+        check(bad.isEmpty && names == P.typeNames, "the Filter editor maps every parameter as the engine does (\(bad.prefix(3)), \(names))")
+        // The exact response against a copy of the engine's loop (Filter::process, no glide), sines at 48 kHz.
+        do {
+            var worst = 0.0
+            for (type, fc, q, mix, f) in [(0, 1000.0, 0.707, 100.0, 1000.0), (0, 1000, 4, 100, 700), (1, 300, 2, 100, 150), (2, 2000, 3, 100, 2500),
+                                          (3, 500, 1, 100, 400), (0, 8000, 0.707, 50, 15000), (1, 50, 10, 100, 51)] {
+                let st = P.Settings(type: type, cutoff: fc, resonance: q, mix: mix, rate: 48_000)
+                let g = st.g, k = st.k, a1 = 1 / (1 + g * (g + k)), a2 = g * a1, a3 = g * a2
+                var ic1 = 0.0, ic2 = 0.0, peak = 0.0
+                let n = 96_000
+                for i in 0..<n {
+                    let v0 = sin(2 * Double.pi * f * Double(i) / 48_000), v3 = v0 - ic2
+                    let v1 = a1 * ic1 + a2 * v3, v2 = ic2 + a2 * ic1 + a3 * v3
+                    ic1 = 2 * v1 - ic1; ic2 = 2 * v2 - ic2
+                    let y = [v2, v0 - k * v1 - v2, v1 * k, v0 - k * v1][type], out = v0 + mix / 100 * (y - v0)
+                    if i > n - 24_000 { peak = max(peak, abs(out)) }
+                }
+                worst = max(worst, abs(20 * log10(peak) - P.response(f, st).db))
+            }
+            check(worst < 0.05, String(format: "the exact response matches the engine's filter loop on sines (worst %.3f dB)", worst))
+            // Poles and zeros reproduce the same magnitude shape (up to a constant gain), and sit where the theory puts them.
+            var spread = 0.0
+            for type in 0..<4 {
+                let st = P.Settings(type: type, cutoff: 1200, resonance: 3, mix: 100, rate: 48_000), (poles, zeros) = P.polesAndZeros(st)
+                let ratios = stride(from: 40.0, to: 20_000, by: 997).compactMap { f -> Double? in
+                    let wv = 2 * Double.pi * f / 48_000, z = P.Complex(re: cos(wv), im: sin(wv))
+                    func dist(_ p: P.Complex) -> Double { hypot(z.re - p.re, z.im - p.im) }
+                    let pz = zeros.map(dist).reduce(1, *) / poles.map(dist).reduce(1, *), m = P.response(f, st).magnitude
+                    return pz > 1e-9 && m > 1e-9 ? m / pz : nil
+                }
+                if let lo = ratios.min(), let hi = ratios.max() { spread = max(spread, hi / lo - 1) }
+            }
+            let notch = P.polesAndZeros(P.Settings(type: 3, cutoff: 1200, resonance: 3, mix: 100, rate: 48_000)).zeros[0]
+            check(spread < 1e-6 && abs(notch.magnitude - 1) < 1e-9 && abs(atan2(notch.im, notch.re) - 2 * Double.pi * 1200 / 48_000) < 1e-9,
+                  String(format: "the z-plane's poles and zeros give the same response (spread %.1e); the notch's zeros sit on the circle at the cutoff", spread))
+        }
+        w.openPluginWindow(track: track, slot: slot)
+        guard let pw = w.pluginWindows[slot], let editor = pw.builtinEditor as? FilterEditor else { return check(false, "the Filter's window shows its own editor") }
+        defer { pw.window?.close() }
+        editor.layoutSubtreeIfNeeded()
+        let fits = { editor.dials.allSatisfy { editor.bounds.contains($0.view.frame) } && editor.typeKeys.allSatisfy { editor.bounds.contains($0.frame) } }
+        check(editor.dials.count == 3 && editor.typeKeys.count == 4 && fits(), "three dials and four type keys fit the Filter editor")
+        pw.window?.setContentSize(CGSize(width: 660, height: 420)); editor.layoutSubtreeIfNeeded()
+        check(fits(), "and the minimum size")
+        pw.window?.setContentSize(FilterEditor.preferredSize); editor.layoutSubtreeIfNeeded()
+        _ = editor.typeKeys[1].accessibilityPerformPress()
+        check(editor.typeIndex == 1 && editor.typeKeys[1].isSelected && editor.response.settings.type == 1, "the High-pass key selects high-pass")
+        _ = editor.typeKeys[0].accessibilityPerformPress()
+        // Drag one octave right on the response: the cutoff doubles.
+        let view = editor.response, c0 = editor.plain(P.cutoff), dx = view.x(c0 * 2) - view.x(c0), x0 = view.x(c0)
+        func at(_ type: NSEvent.EventType, _ x: CGFloat) -> NSEvent {
+            NSEvent.mouseEvent(with: type, location: view.convert(CGPoint(x: x, y: view.bounds.midY), to: nil), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                               windowNumber: view.window?.windowNumber ?? 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+        }
+        view.mouseDown(with: at(.leftMouseDown, x0))
+        for k in 1...4 { view.mouseDragged(with: at(.leftMouseDragged, x0 + dx * CGFloat(k) / 4)) }
+        view.mouseUp(with: at(.leftMouseUp, x0 + dx))
+        check(abs(editor.plain(P.cutoff) / c0 - 2) < 0.03, String(format: "dragging the response one octave right doubles the cutoff (%.0f → %.0f Hz)", c0, editor.plain(P.cutoff)))
+        // Live: a resonant low-pass at the bursts' 220 Hz; the response measured from the signal matches the curve there.
+        dalnok_plugin_set_parameter(h, slot, P.cutoff.id, CompressorParams.normalized(P.cutoff, 220))
+        dalnok_plugin_set_parameter(h, slot, P.resonance.id, CompressorParams.normalized(P.resonance, 2))
+        editor.setEditorActive(true)
+        playFromFirstClip(track)
+        func near220() -> (Double, Double)? { editor.response.measured.min { abs(log($0.0 / 220)) < abs(log($1.0 / 220)) }.flatMap { abs(log($0.0 / 220)) < 0.06 ? $0 : nil } }
+        let heard = await waitLive(editor) { (near220().map { abs($0.1 - 6) < 1.5 } ?? false) }
+        e.pause()
+        let point = near220(), exact = P.response(point?.0 ?? 220, editor.response.settings).db
+        check(heard, String(format: "playing, the measured response at %.0f Hz is %.1f dB where the curve says %.1f dB", point?.0 ?? 0, point?.1 ?? -99, exact))
+        check(editor.response.measured.count == 1 && editor.response.measured.allSatisfy { abs($0.0 - 220) < 4 }, "one measured dot, at the tone (220 Hz) and nowhere else (\(editor.response.measured.count) dots)")
+        saveView(editor, "filter-editor.png")
+        pw.window?.close()
+        check(!editor.editorActive, "closing the window stops the Filter polling")
+    }
 }
 
 /// Self-test helper for nearest grid index.
@@ -569,3 +655,4 @@ extension ReverbEditor: LiveEditor {}
 extension SaturatorEditor: LiveEditor {}
 extension LimiterEditor: LiveEditor {}
 extension GateEditor: LiveEditor {}
+extension FilterEditor: LiveEditor {}
