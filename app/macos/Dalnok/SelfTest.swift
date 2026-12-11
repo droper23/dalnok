@@ -134,6 +134,7 @@ final class SelfTest {
         case "plugins": devicePanel(); return finish()
         case "guitar": guitarPlugins(); return finish()
         case "editors": await nativeEffectEditors(); return finish()
+        case "deferred": await deferredPluginLoading(); return finish()
         case "visual": visualFinish(); await motion(); return finish()
         default: break
         }

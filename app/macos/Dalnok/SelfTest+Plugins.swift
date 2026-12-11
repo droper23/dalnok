@@ -53,6 +53,21 @@ extension SelfTest {
             check(!menu.items.contains { $0.title == "Load \(plugins[0].name)" && $0.representedObject as? Int32 == plugins[0].id },
                   "no Load item for a loaded plug-in")
         }
+        check(!w.transport.statusLabel.stringValue.contains("couldn't load"), "stopped plug-ins aren't reported as failures")
+        // A plug-in that can't be created on open (here: a built-in id this version doesn't have) is named with its
+        // reason in the status line, and its unit stays unloaded with the reason.
+        if let data = try? Data(contentsOf: project), var doc = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           var tracks = doc["tracks"] as? [[String: Any]], var plugins = tracks.first?["plugins"] as? [[String: Any]], !plugins.isEmpty {
+            plugins[0]["path"] = "no-such-effect"; plugins[0]["class"] = "no-such-effect"; plugins[0]["name"] = "Missing Effect"
+            tracks[0]["plugins"] = plugins; doc["tracks"] = tracks
+            let broken = workdir.appendingPathComponent("broken-plugin.dalnok")
+            try? JSONSerialization.data(withJSONObject: doc).write(to: broken)
+            let ok = await withCheckedContinuation { cont in w.openProject(broken) { cont.resume(returning: $0) } }
+            let status = w.transport.statusLabel.stringValue
+            let slot = s.tracks.first?.plugins.first
+            check(ok && slot?.loaded == false && slot?.error.isEmpty == false, "a plug-in that can't be created stays unloaded with a reason (\(slot?.error ?? "none"))")
+            check(status.contains("couldn't load Missing Effect: "), "the open message names the plug-in that failed and why (\(status))")
+        } else { check(false, "rewrite the saved project with a missing built-in") }
         _ = await withCheckedContinuation { cont in w.openProject(restore) { cont.resume(returning: $0) } }
     }
 

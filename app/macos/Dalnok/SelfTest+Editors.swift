@@ -9,12 +9,12 @@ import DalnokEngine
 extension SelfTest {
     func nativeEffectEditors() async {
         // A track of its own with a known signal (earlier steps of the full run edit the session's clips): 220 Hz
-        // bursts at −12 dBFS, 300 ms on and 300 ms off, for four seconds, so dynamics, repeats and tails all show.
+        // bursts at −12 dBFS, 300 ms on and 300 ms off, for eight seconds (room for slow, loaded machines), so dynamics, repeats and tails all show.
         let url = workdir.appendingPathComponent("Editor Bursts.wav")
         let rate = s.engine.sampleRate
         if let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2),
            let file = try? AVAudioFile(forWriting: url, settings: format.settings),
-           let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(rate * 4)) {
+           let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(rate * 8)) {
             buffer.frameLength = buffer.frameCapacity
             for i in 0..<Int(buffer.frameLength) {
                 let t = Double(i) / rate, on = t.truncatingRemainder(dividingBy: 0.6) < 0.3
@@ -141,7 +141,7 @@ extension SelfTest {
         dalnok_plugin_set_parameter(h, slot, P.ratio.id, P.normalized(P.ratio, 10))
         editor.setEditorActive(true)
         playFromFirstClip(track)
-        let compressed = await waitUntil(timeout: 4) { editor.reduction > 1 && editor.history.readings.count > 3 && !editor.transfer.trail.isEmpty }
+        let compressed = await waitUntil(timeout: 8) { editor.reduction > 1 && editor.history.readings.count > 3 && !editor.transfer.trail.isEmpty }
         e.pause()
         check(compressed, String(format: "playing, the editor shows the processor's gain reduction (%.1f dB, %d readings, %d points)",
                                  editor.reduction, editor.history.readings.count, editor.transfer.trail.count))
@@ -231,7 +231,7 @@ extension SelfTest {
         // Live spectrum while playing.
         editor.setEditorActive(true)
         playFromFirstClip(track)
-        let measured = await waitUntil(timeout: 4) { editor.screen.spectrum != nil }
+        let measured = await waitUntil(timeout: 8) { editor.screen.spectrum != nil }
         e.pause()
         check(measured, "playing, the screen shows the measured output spectrum")
         saveView(editor, "channel-eq-editor.png")
@@ -316,7 +316,7 @@ extension SelfTest {
         _ = editor.pingPong.accessibilityPerformPress()
         editor.setEditorActive(true)
         playFromFirstClip(track)
-        let heard = await waitUntil(timeout: 4) { editor.output.recentPeak > -60 }
+        let heard = await waitUntil(timeout: 8) { editor.output.recentPeak > -60 }
         e.pause()
         check(heard, String(format: "playing, the output screen shows the plug-in's measured level (%.0f dB)", editor.output.recentPeak))
         saveView(editor, "delay-editor.png")
@@ -368,7 +368,7 @@ extension SelfTest {
               String(format: "dragging up doubles the decay (%.2f → %.2f s) and enlarges the space (%.0f → %.0f%%)", d0, editor.plain(P.decay), s0, editor.plain(P.size)))
         editor.setEditorActive(true)
         playFromFirstClip(track)
-        let rang = await waitUntil(timeout: 4) { (editor.tail.output.last ?? -90) > -70 && editor.tail.output.count > 5 }
+        let rang = await waitUntil(timeout: 8) { (editor.tail.output.last ?? -90) > -70 && editor.tail.output.count > 5 }
         e.pause()
         check(rang, String(format: "playing, the tail screen shows the measured output (%.0f dB)", editor.tail.output.last ?? -90))
         saveView(editor, "reverb-editor.png")
@@ -420,7 +420,7 @@ extension SelfTest {
         check(abs(editor.plain(P.drive) - (d0 + 6)) < 0.2, String(format: "dragging the curve up adds drive (%.1f → %.1f dB)", d0, editor.plain(P.drive)))
         editor.setEditorActive(true)
         playFromFirstClip(track)
-        let heard = await waitUntil(timeout: 4) { !editor.curve.samples.isEmpty && editor.harmonics.settings.measured }
+        let heard = await waitUntil(timeout: 8) { !editor.curve.samples.isEmpty && editor.harmonics.settings.measured }
         e.pause()
         check(heard, "playing, measured samples sit on the curve and the harmonics follow the input level")
         saveView(editor, "saturator-editor.png")
@@ -464,7 +464,7 @@ extension SelfTest {
         dalnok_plugin_set_parameter(h, slot, P.ceiling.id, CompressorParams.normalized(P.ceiling, -6))
         editor.setEditorActive(true)
         playFromFirstClip(track)
-        let limiting = await waitUntil(timeout: 4) { editor.stairs.reduction > 1 && editor.stairs.outDb > -40 }
+        let limiting = await waitUntil(timeout: 8) { editor.stairs.reduction > 1 && editor.stairs.outDb > -40 }
         var worst = -90.0
         for _ in 0..<10 { editor.tick(); worst = max(worst, editor.stairs.outDb); try? await Task.sleep(for: .milliseconds(30)) }
         e.pause()

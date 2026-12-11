@@ -25,8 +25,9 @@ Source of most items: four independent A2 reviews (see [A2](a2-workflow-and-lapt
    (every hero capture cuts track 3 mid-row).
 9. **Fixed-grid drawing:** faint lines at the snap value when zoomed in.
 
-10. **A plug-in that fails to restore** (e.g. empty or corrupt state in the project) shows as an empty unit with a
-    dead Open button and no message. Show "couldn't load: <reason>" on the unit and in the status line.
+10. ~~A plug-in that fails to restore~~ Done 2026-12-10: the unit already showed the engine's reason; opening a project
+    now also names the first failed plug-in and why in the status line (stopped loads excluded). Self-test in
+    `deferredPluginLoading`.
 11. **Panel-animation hitches in Prism and Warm Analog** (53–67 ms gaps vs ≤ 27–40 ms elsewhere, measured from
     live recordings; `visual-finish.md` update 2026-12-10). Profile a Mix/Compose workspace switch with Instruments
     (Time Profiler + Core Animation), then cache or rasterize glass/console backgrounds during panel animations.

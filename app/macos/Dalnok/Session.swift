@@ -628,7 +628,10 @@ final class Session {
         let slow = await activatePendingPlugins()
         let opened = missing > 0 ? "\(missing) audio file\(missing == 1 ? "" : "s") missing — File ▸ Relink Missing Audio…"
                                  : "Opened \(url.lastPathComponent)"
-        onMessage?(slow.isEmpty ? opened : opened + "; slow to load: " + slow)
+        var parts = [opened]
+        if !slow.isEmpty { parts.append("slow to load: " + slow) }
+        if let failed = failedPluginsMessage() { parts.append(failed) }
+        onMessage?(parts.joined(separator: "; "))
     }
 
     // MARK: Deferred plug-in activation (ADR-0013)
@@ -676,6 +679,15 @@ final class Session {
         }
         progress(nil)
         return slow.joined(separator: ", ")
+    }
+
+    /// Names plug-ins that failed to load (not ones the user stopped loading), e.g. "couldn't load Compressor: <reason>".
+    /// Their units show the same reason; the message makes sure it's seen right after opening.
+    func failedPluginsMessage() -> String? {
+        let failed = allTracks.flatMap(\.plugins).filter { !$0.loaded && !$0.error.isEmpty && !$0.error.contains("cancelled") }
+        guard let first = failed.first else { return nil }
+        let reason = first.error.hasPrefix("Not loaded: ") ? String(first.error.dropFirst(12)) : first.error
+        return "couldn't load \(first.name): \(reason)" + (failed.count > 1 ? " (and \(failed.count - 1) more; see their units)" : "")
     }
 
     /// Stop loading the remaining plug-ins; they stay unloaded with their settings and can be loaded later.
