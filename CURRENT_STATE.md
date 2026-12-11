@@ -9,6 +9,12 @@ milestone: 0.4.0 released 2026-11-23 (four themes in six looks with their own fi
 Piano roll scale guide with lock (verified against the engine's Scale Quantize), latched peak readouts on mixer
 strips, clearer start-page cards. Full GUI matrix 12/12 (`/tmp/dalnok-m6-full`). Queue: [queues](docs/core-development/queues.md).
 
+## Latest (2026-12-10, evening): Gate, Filter, Chorus and Utility editors; failed plug-ins named on open
+Four more built-ins open into their own editors (exact maths cross-checked against copies of the engine's loops;
+measured data where shown). Opening a project names a plug-in that failed to load and why. Editor self-tests no
+longer depend on Dalnok being the active app. Header gain rings skip silent redraws. Full GUI matrix 12/12
+(`/tmp/dalnok-m11-full`, 1441–1488 checks per run). Still generic: Analyzer, Pitch Correct, Synth, Sampler, Drums.
+
 ## Latest (2026-12-10): native editors for six core effects (A3)
 Compressor, Channel EQ, Delay, Reverb, Saturator and Limiter open into their own editors with displays built only
 from engine data or the processors' exact maths (models labelled), direct manipulation on every screen, and

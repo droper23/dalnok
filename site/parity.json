@@ -1,7 +1,7 @@
 {
   "product": "Dalnok",
   "updated": "2026-12-10",
-  "milestone": "Native editors for six core effects (A3), on the A2 edit bar and workspaces",
+  "milestone": "Native editors for ten core effects (A3), on the A2 edit bar and workspaces",
   "rubric": "Each feature is split into concrete steps. A verified step (backed by an automated test, the app's end-to-end self-test, or a measured benchmark) counts 1. An implemented-but-unverified step counts 0.5. Planned steps count 0. Feature % = step score ÷ steps. Overall parity weights features by priority (P0 = 3, P1 = 2, P2 = 1). A reference DAW's parity covers only the features that DAW has.",
   "references": {
     "logic": "Logic Pro",
