@@ -632,6 +632,9 @@ class RotaryKnob: NSControl {
                 return
             }
         }
+        // Nothing to redraw when the level is unchanged or stays below the ring's floor (silence ran this every frame
+        // for every visible knob: a layer rebuild and a render-server commit each, measured in a live profile).
+        if db == meterDb || (db <= -60 && meterDb <= -60) { meterDb = db; return }
         meterDb = db
         updateReveal()
     }

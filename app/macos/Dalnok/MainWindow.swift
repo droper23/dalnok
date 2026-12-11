@@ -550,6 +550,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         modelChanged()
         applyMetronome()
 
+        // The Library's first open reads every plug-in's metadata (~0.2 s on a large plug-in folder, measured live). Do it
+        // in a quiet moment after launch so it never lands on the first panel animation that opens the Library.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
+            guard let self, !self.session.engine.isPlaying, !self.session.engine.isRecording else { return }
+            self.library.load()
+        }
         timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
@@ -965,12 +971,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         // Only rows on screen: a 128-track project updated 128 meters and gain rings every frame for ~10 visible ones.
         // A row scrolled into view catches up on the next frame (meters read the level since the last read).
         let shownRows = headers.rows.first?.superview?.bounds ?? .zero
+        CATransaction.begin() // one commit for every knob ring this frame (each knob's own transaction nests in it)
         for row in headers.rows where row.frame.intersects(shownRows) {
             let (l, r) = levels[row.trackId] ?? (0, 0)
             row.meter.push(l, r)
             if row.gain.showsMeter != GainKnob.showsLevel { row.gain.showsMeter = GainKnob.showsLevel }
             row.gain.updateMeter(max(row.meter.levelDb.0, row.meter.levelDb.1))
         }
+        CATransaction.commit()
         if !mixer.isHidden { mixer.pushMeters { levels[$0] ?? (0, 0) }; mixer.master.meter.push(ml0, mr0); var lu = DalnokLoudness(); dalnok_loudness_live(e.handle, &lu); mixer.master.setLoudness(lu.momentary.isFinite || lu.true_peak.isFinite ? lu : nil); if Theme.look.consoleMixer { mixer.master.needle.push(ml0, mr0) } }
         if !inspector.isHidden, let id = inspector.track { let (l, r) = levels[id] ?? (0, 0); inspector.meter.push(l, r) }
         // Automated tracks: knobs and faders show the automated value at the playhead.

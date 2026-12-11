@@ -222,6 +222,14 @@ animation, a small but visible hitch in Prism and Warm Analog. Not yet profiled:
 continuously animated reels and lamps.
 Still not done: theme switching live, device insertion/reorder motion, VoiceOver.
 
+Follow-up (same day): a live `sample` profile showed two per-frame costs, now removed: every header gain ring rebuilt its
+layers and committed its own Core Animation transaction each frame even in silence (now skipped when the level is
+unchanged or below the ring's floor; the header loop commits once), and the Library's first open read all plug-in
+metadata (~234 ms) on the main thread (now prefetched 2.5 s after launch while stopped). Re-recording Prism after these
+changes still showed 53 ms gaps, so neither was the cause of the Prism/Warm hitch; it stays queued (Claude-11).
+Full matrix 12/12 (`/tmp/dalnok-m9-full`). One earlier full run with the same code failed 8/12 on playback-timing checks
+(editor live data, F.FWD) while the machine was in use; a 4-run subset and then the full matrix passed unchanged.
+
 Two incidents during the session, both mine and both confined to the isolated copy (nothing saved, nothing
 recorded): typed text reached the arrangement as single-key shortcuts because the command palette had not
 opened, and a hand-written project entry with empty plug-in state loaded as an empty unit. From now on, check
