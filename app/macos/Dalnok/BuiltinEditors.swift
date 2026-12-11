@@ -35,6 +35,8 @@ enum BuiltinEditors {
                                minimumSize: CGSize(width: 660, height: 420), make: FilterEditor.init),
         "chorus": Registration(preferredSize: ChorusEditor.preferredSize,
                                minimumSize: CGSize(width: 620, height: 400), make: ChorusEditor.init),
+        "utility": Registration(preferredSize: UtilityEditor.preferredSize,
+                                minimumSize: CGSize(width: 620, height: 400), make: UtilityEditor.init),
         "gate": Registration(preferredSize: GateEditor.preferredSize,
                              minimumSize: CGSize(width: 620, height: 400), make: GateEditor.init),
         "compressor": Registration(preferredSize: CompressorEditor.preferredSize,

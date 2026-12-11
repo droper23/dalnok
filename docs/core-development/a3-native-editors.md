@@ -22,6 +22,7 @@ reviewer mistook it for a spectrum.
 | Gate | Hysteresis loop, input level with reported closing, envelope model | Engine open/close levels (threshold, hysteresis), Range floor; tapped input/output peaks; reported reduction; closed form of the engine's attack/hold/release recursion | Drag loop: threshold (x), range (y) |
 | Filter | Response, z-plane, phase | Exact TPT state-variable response (analog prototype at Ω = tan(πf/rate)/g, with Mix); its digital poles/zeros; measured output/input at the input spectrum's peaks only | Drag response: cutoff (x), resonance (y); type keys |
 | Chorus | Output image, comb, sweep | Tapped stereo output (goniometer + correlation); exact comb of dry + delayed at the centre delay and the sweep's ends; exact L/R delay over one LFO cycle (live LFO phase isn't reported, so none is drawn) | Drag sweep: depth (y), delay (x) |
+| Utility | Matrix, output image, levels | The engine's exact 2×2 matrix (polarity, balance, width, mono, gain) as signal flow; tapped stereo output (goniometer, correlation); tapped input (mono mix) and output L/R peaks | Drag image: balance (x), width (y); Mono/Ø keys |
 
 All six share the white-plastic/black-glass kit of the guitar editors (`SpaceKit.swift`). Each has its own screens,
 so they read as one collection without looking alike. All register through `BuiltinEditors` and poll at 30 Hz
@@ -93,3 +94,12 @@ notch at 41.7 Hz for 12 ms is −180 dB); the two sides' delays always sum to tw
 turns the mono burst track into a correlation of 0.25–0.32 and no depth leaves it at 1.000. Two first drafts were
 rejected on review of the snapshots: a goniometer scaled so mono overshot the screen, and a log-frequency comb at
 nine sweep points that was an unreadable thicket.
+
+## Update 2026-12-10: Utility
+
+![Utility](evidence/a3-utility-editor.png)
+
+Self-test: the matrix against a copy of the engine's per-sample code over five settings (worst 1.1e-16); live,
+Ø LEFT on the mono burst track measures a correlation of −1.000 and Mono then cancels the output to silence while
+the input reads −12 dB. Levels come from the tap windows, not `dalnok_meter_plugin`, whose read resets the peaks
+the device panel is also reading.

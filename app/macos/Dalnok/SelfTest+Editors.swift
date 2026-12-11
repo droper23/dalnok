@@ -38,6 +38,7 @@ extension SelfTest {
         await gateEditor(track)
         await filterEditor(track)
         await chorusEditor(track)
+        await utilityEditor(track)
     }
 
     /// Waits for live data in an editor. An editor polls only while Dalnok is the active app and its window is visible
@@ -714,6 +715,70 @@ extension SelfTest {
         pw.window?.close()
         check(!editor.editorActive, "closing the window stops the Chorus polling")
     }
+
+    func utilityEditor(_ track: DalnokTrackId) async {
+        typealias P = UtilityParams
+        let e = s.engine, h = e.handle
+        w.headers.select(track)
+        let slot = (try? s.addPlugin(track, path: "dalnok:utility")) ?? 0
+        guard slot != 0 else { return check(false, "Dalnok Utility inserts") }
+        defer { s.removePlugin(track, slot) }
+        let bad = mappingMismatches(slot, [P.gain, P.width, P.balance])
+        check(bad.isEmpty, "the Utility editor maps every parameter as the engine does (\(bad.prefix(3)))")
+        // The matrix against a copy of the engine's per-sample code (Utility::changed + process).
+        do {
+            var worst = 0.0
+            for st in [P.Settings(), P.Settings(gainDb: -6, width: 150, balance: 0.4), P.Settings(gainDb: 3, width: 0, invertL: true, balance: -0.7),
+                       P.Settings(gainDb: -60, width: 100), P.Settings(gainDb: 12, width: 200, mono: true, invertR: true)] {
+                let m = P.matrix(st)
+                let gain = st.gainDb <= -60 ? 0 : pow(10, st.gainDb / 20), b = st.balance, wd = st.mono ? 0 : st.width / 100
+                let gl = (st.invertL ? -1.0 : 1) * (b > 0 ? 1 - b : 1), gr = (st.invertR ? -1.0 : 1) * (b < 0 ? 1 + b : 1)
+                for (x, y) in [(0.3, -0.2), (1.0, 0.0), (0.0, 1.0), (-0.5, 0.25)] {
+                    let l = x * gl, r = y * gr, mid = 0.5 * (l + r), side = 0.5 * (l - r) * wd
+                    worst = max(worst, abs((mid + side) * gain - (m[0][0] * x + m[0][1] * y)), abs((mid - side) * gain - (m[1][0] * x + m[1][1] * y)))
+                }
+            }
+            check(worst < 1e-12, String(format: "the matrix is the engine's polarity, balance, width, mono and gain (worst %.1e)", worst))
+        }
+        w.openPluginWindow(track: track, slot: slot)
+        guard let pw = w.pluginWindows[slot], let editor = pw.builtinEditor as? UtilityEditor else { return check(false, "the Utility's window shows its own editor") }
+        defer { pw.window?.close() }
+        editor.layoutSubtreeIfNeeded()
+        let fits = { editor.dials.allSatisfy { editor.bounds.contains($0.view.frame) } && editor.switches.allSatisfy { editor.bounds.contains($0.view.frame) } }
+        check(editor.dials.count == 3 && editor.switches.count == 3 && fits(), "three dials and three switches fit the Utility editor")
+        pw.window?.setContentSize(CGSize(width: 620, height: 400)); editor.layoutSubtreeIfNeeded()
+        check(fits(), "and the minimum size")
+        pw.window?.setContentSize(UtilityEditor.preferredSize); editor.layoutSubtreeIfNeeded()
+        // Drag a quarter of the image's width right: balance +0.5.
+        let view = editor.image, b0 = editor.plain(P.balance), dx = view.bounds.width / 4
+        func at(_ type: NSEvent.EventType, _ x: CGFloat) -> NSEvent {
+            NSEvent.mouseEvent(with: type, location: view.convert(CGPoint(x: x, y: view.bounds.midY), to: nil), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                               windowNumber: view.window?.windowNumber ?? 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+        }
+        view.mouseDown(with: at(.leftMouseDown, 40))
+        for k in 1...4 { view.mouseDragged(with: at(.leftMouseDragged, 40 + dx * CGFloat(k) / 4)) }
+        view.mouseUp(with: at(.leftMouseUp, 40 + dx))
+        check(abs(editor.plain(P.balance) - (b0 + 0.5)) < 0.02, String(format: "dragging the image right moves the balance (%.2f → %.2f)", b0, editor.plain(P.balance)))
+        dalnok_plugin_set_parameter(h, slot, P.balance.id, CompressorParams.normalized(P.balance, 0))
+        // Live: inverting one side of the mono burst track gives a correlation of −1; Mono then cancels it to silence.
+        guard let invert = editor.switches.first(where: { $0.id == P.invertL })?.view, let mono = editor.switches.first(where: { $0.id == P.mono })?.view else {
+            return check(false, "the Utility has Ø LEFT and MONO keys")
+        }
+        _ = invert.accessibilityPerformPress()
+        check(editor.on(P.invertL) && editor.matrix.settings.invertL, "Ø LEFT inverts the left channel")
+        editor.setEditorActive(true)
+        playFromFirstClip(track)
+        let opposite = await waitLive(editor) { (editor.image.correlation ?? 1) < -0.99 }
+        let corr = editor.image.correlation ?? 9
+        saveView(editor, "utility-editor.png")
+        _ = mono.accessibilityPerformPress()
+        let cancelled = await waitLive(editor) { editor.levels.input > -30 && editor.levels.left < -100 && editor.levels.right < -100 }
+        e.pause()
+        check(opposite, String(format: "playing, Ø LEFT on a mono source measures correlation %.3f", corr))
+        check(cancelled, String(format: "and Mono cancels it to silence while the input plays (in %.0f dB, out %.0f / %.0f dB)", editor.levels.input, editor.levels.left, editor.levels.right))
+        pw.window?.close()
+        check(!editor.editorActive, "closing the window stops the Utility polling")
+    }
 }
 
 /// Self-test helper for nearest grid index.
@@ -732,3 +797,4 @@ extension LimiterEditor: LiveEditor {}
 extension GateEditor: LiveEditor {}
 extension FilterEditor: LiveEditor {}
 extension ChorusEditor: LiveEditor {}
+extension UtilityEditor: LiveEditor {}

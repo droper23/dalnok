@@ -41,7 +41,7 @@ final class ChorusEditor: NSView, NativePluginEditor {
     let engine: Engine
     let slot: Int32
     private(set) var dials: [(id: UInt32, view: SpaceDial)] = []
-    let image = ChorusImageView()
+    let image = StereoImageView()
     let comb = ChorusCombView()
     let sweep = ChorusSweepView()
     private var timer: Timer?
@@ -186,13 +186,26 @@ final class ChorusEditor: NSView, NativePluginEditor {
 
 // MARK: - Screens
 
-/// The measured output as mid (up) against side (across), scaled to its own peak, and its correlation.
+/// The measured output as mid (up) against side (across), scaled to its own extent, and its correlation (Chorus, Utility).
 @MainActor
-final class ChorusImageView: NSView {
+final class StereoImageView: NSView {
     private(set) var left: [Float] = [], right: [Float] = []
     /// Correlation of the last window (+1 mono, 0 unrelated, −1 opposite); nil in silence.
     private(set) var correlation: Double?
+    /// Optional direct manipulation (Utility: balance by x, width by y); horizontal in −1…1 per width, vertical in % per point.
+    var onDrag: ((Double, Double) -> Void)?
+    private var last: CGPoint?
     override var isFlipped: Bool { true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { onDrag != nil }
+    override func mouseDown(with event: NSEvent) { last = convert(event.locationInWindow, from: nil) }
+    override func mouseDragged(with event: NSEvent) {
+        guard let p0 = last, let onDrag else { return }
+        let p = convert(event.locationInWindow, from: nil)
+        last = p
+        let fine = event.modifierFlags.contains(.shift) ? 0.25 : 1
+        onDrag(Double(p.x - p0.x) / Double(max(1, bounds.width)) * 2 * fine, -Double(p.y - p0.y) * 0.5 * fine)
+    }
+    override func mouseUp(with event: NSEvent) { last = nil }
     override init(frame: NSRect) {
         super.init(frame: frame)
         setAccessibilityElement(true)
