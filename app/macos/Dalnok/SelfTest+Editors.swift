@@ -37,6 +37,7 @@ extension SelfTest {
         await limiterEditor(track)
         await gateEditor(track)
         await filterEditor(track)
+        await chorusEditor(track)
     }
 
     /// Waits for live data in an editor. An editor polls only while Dalnok is the active app and its window is visible
@@ -639,6 +640,80 @@ extension SelfTest {
         pw.window?.close()
         check(!editor.editorActive, "closing the window stops the Filter polling")
     }
+
+    func chorusEditor(_ track: DalnokTrackId) async {
+        typealias P = ChorusParams
+        let e = s.engine, h = e.handle
+        w.headers.select(track)
+        let slot = (try? s.addPlugin(track, path: "dalnok:chorus")) ?? 0
+        guard slot != 0 else { return check(false, "Dalnok Chorus inserts") }
+        defer { s.removePlugin(track, slot) }
+        let bad = mappingMismatches(slot, [P.rate, P.depth, P.delay, P.mix])
+        check(bad.isEmpty, "the Chorus editor maps every parameter as the engine does (\(bad.prefix(3)))")
+        // The comb against a copy of the engine's loop (Chorus::process) with the sweep stopped (depth 0), 48 kHz.
+        do {
+            let rate = 48_000.0
+            func run(_ f: Double, delayMs: Double, mix: Double) -> Double {
+                let size = Int((rate * 0.05).rounded(.up)) + 4, d = delayMs * 1e-3 * rate, m = mix / 100
+                var line = [Float](repeating: 0, count: size), write = 0, peak = 0.0
+                let n = 48_000
+                for i in 0..<n {
+                    var pos = Double(write) - d; while pos < 0 { pos += Double(size) }
+                    let k = Int(pos), fr = pos - Double(k)
+                    let a = line[k % size], b = line[(k + 1) % size], wet = Double(a) + fr * Double(b - a)
+                    let dry = Double(Float(sin(2 * .pi * f * Double(i) / rate)))
+                    line[write] = Float(dry)
+                    let out = dry + m * (0.5 * (dry + wet) - dry)
+                    if i > n - 12_000 { peak = max(peak, abs(out)) }
+                    write = (write + 1) % size
+                }
+                return 20 * log10(max(peak, 1e-9))
+            }
+            var worst = 0.0
+            for (f, d, m) in [(200.0, 12.0, 100.0), (1000, 12, 100), (3100, 7, 60), (530, 25, 30)] {
+                worst = max(worst, abs(run(f, delayMs: d, mix: m) - P.combDb(f, delayMs: d, mix: m)))
+            }
+            let notch = run(1000 / 24, delayMs: 12, mix: 100)
+            check(worst < 0.05 && notch < -40, String(format: "the comb matches the engine's loop (worst %.3f dB; first notch at 41.7 Hz %.0f dB)", worst, notch))
+            let st = P.Settings(rateHz: 1, depthMs: 4, delayMs: 12, mix: 100, rate: rate)
+            let opposite = stride(from: 0.0, to: 1, by: 0.01).allSatisfy { abs(P.delayMs(phase: $0, right: false, st) + P.delayMs(phase: $0, right: true, st) - 24) < 1e-9 }
+            check(opposite && abs(P.delayMs(phase: 0.25, right: false, st) - 16) < 1e-9 && abs(P.delayMs(phase: 0.25, right: true, st) - 8) < 1e-9,
+                  "the sweep swings the two sides in opposite directions between delay ± depth")
+        }
+        w.openPluginWindow(track: track, slot: slot)
+        guard let pw = w.pluginWindows[slot], let editor = pw.builtinEditor as? ChorusEditor else { return check(false, "the Chorus's window shows its own editor") }
+        defer { pw.window?.close() }
+        editor.layoutSubtreeIfNeeded()
+        check(editor.dials.count == 4 && editor.dials.allSatisfy { editor.bounds.contains($0.view.frame) }, "four dials fit the Chorus editor")
+        pw.window?.setContentSize(CGSize(width: 620, height: 400)); editor.layoutSubtreeIfNeeded()
+        check(editor.dials.allSatisfy { editor.bounds.contains($0.view.frame) }, "and the minimum size")
+        pw.window?.setContentSize(ChorusEditor.preferredSize); editor.layoutSubtreeIfNeeded()
+        // Drag up on the sweep: the depth grows 2 ms.
+        let view = editor.sweep, d0 = editor.plain(P.depth), pts = view.y(0) - view.y(2)
+        func at(_ type: NSEvent.EventType, _ y: CGFloat) -> NSEvent {
+            NSEvent.mouseEvent(with: type, location: view.convert(CGPoint(x: view.bounds.midX, y: y), to: nil), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                               windowNumber: view.window?.windowNumber ?? 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+        }
+        view.mouseDown(with: at(.leftMouseDown, 60))
+        for k in 1...4 { view.mouseDragged(with: at(.leftMouseDragged, 60 - pts * CGFloat(k) / 4)) }
+        view.mouseUp(with: at(.leftMouseUp, 60 - pts))
+        check(abs(editor.plain(P.depth) - (d0 + 2)) < 0.1, String(format: "dragging the sweep up deepens it 2 ms (%.1f → %.1f)", d0, editor.plain(P.depth)))
+        // Live: a mono source widens with depth (correlation drops) and is identical on both sides without it.
+        dalnok_plugin_set_parameter(h, slot, P.depth.id, CompressorParams.normalized(P.depth, 6))
+        dalnok_plugin_set_parameter(h, slot, P.mix.id, CompressorParams.normalized(P.mix, 100))
+        dalnok_plugin_set_parameter(h, slot, P.rate.id, CompressorParams.normalized(P.rate, 2))
+        editor.setEditorActive(true)
+        playFromFirstClip(track)
+        let wide = await waitLive(editor) { (editor.image.correlation ?? 1) < 0.95 }
+        let widened = editor.image.correlation
+        saveView(editor, "chorus-editor.png")
+        dalnok_plugin_set_parameter(h, slot, P.depth.id, CompressorParams.normalized(P.depth, 0))
+        let narrow = await waitLive(editor) { (editor.image.correlation ?? 0) > 0.999 }
+        e.pause()
+        check(wide && narrow, String(format: "playing, depth widens a mono source (correlation %.2f) and none leaves it mono (%.3f)", widened ?? 9, editor.image.correlation ?? 9))
+        pw.window?.close()
+        check(!editor.editorActive, "closing the window stops the Chorus polling")
+    }
 }
 
 /// Self-test helper for nearest grid index.
@@ -656,3 +731,4 @@ extension SaturatorEditor: LiveEditor {}
 extension LimiterEditor: LiveEditor {}
 extension GateEditor: LiveEditor {}
 extension FilterEditor: LiveEditor {}
+extension ChorusEditor: LiveEditor {}

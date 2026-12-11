@@ -21,6 +21,7 @@ reviewer mistook it for a spectrum.
 | Limiter | Gain-staging staircase, reduction history, mix loudness | Measured in/out peaks, input + Gain, reported reduction (one 1 s hold); master EBU R128 meter (labelled as the whole mix) | Drag staircase: ceiling |
 | Gate | Hysteresis loop, input level with reported closing, envelope model | Engine open/close levels (threshold, hysteresis), Range floor; tapped input/output peaks; reported reduction; closed form of the engine's attack/hold/release recursion | Drag loop: threshold (x), range (y) |
 | Filter | Response, z-plane, phase | Exact TPT state-variable response (analog prototype at Ω = tan(πf/rate)/g, with Mix); its digital poles/zeros; measured output/input at the input spectrum's peaks only | Drag response: cutoff (x), resonance (y); type keys |
+| Chorus | Output image, comb, sweep | Tapped stereo output (goniometer + correlation); exact comb of dry + delayed at the centre delay and the sweep's ends; exact L/R delay over one LFO cycle (live LFO phase isn't reported, so none is drawn) | Drag sweep: depth (y), delay (x) |
 
 All six share the white-plastic/black-glass kit of the guitar editors (`SpaceKit.swift`). Each has its own screens,
 so they read as one collection without looking alike. All register through `BuiltinEditors` and poll at 30 Hz
@@ -82,3 +83,13 @@ cutoff; live, the response measured from the signal at 220 Hz is 6.1 dB where th
 A first version drew measured dots at every band with input energy, and the bands beside the 220 Hz tone showed
 that tone's gain at the wrong frequencies (up to +2 dB off the curve). Dots are now drawn only at the input
 spectrum's local peaks, placed at the band's power-weighted frequency; the test requires exactly one dot at 220 Hz.
+
+## Update 2026-12-10: Chorus
+
+![Chorus](evidence/a3-chorus-editor.png)
+
+Self-test: the comb formula against a copy of the engine's loop with the sweep stopped (worst 0.000 dB; the first
+notch at 41.7 Hz for 12 ms is −180 dB); the two sides' delays always sum to twice the centre; live, 6 ms of depth
+turns the mono burst track into a correlation of 0.25–0.32 and no depth leaves it at 1.000. Two first drafts were
+rejected on review of the snapshots: a goniometer scaled so mono overshot the screen, and a log-frequency comb at
+nine sweep points that was an unreadable thicket.
