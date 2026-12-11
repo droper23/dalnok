@@ -6,6 +6,7 @@
 - **Peak hold** on every mixer strip: the loudest peak since reset, red when it clipped; click to reset, ⌥-click resets all.
 - Clearer first-track choices on the start page.
 
+- **New app icon** built with Icon Composer: a waveform with a playhead in layered Liquid Glass, with its own light, dark, clear and tinted versions (plus a flat icon for macOS before 26).
 - **Native editors** for Gate (the open/close hysteresis you can drag, input level with when the gate closed, attack/hold/release), Filter (exact response, poles and zeros, phase, the response measured from the signal), Chorus (stereo image, comb notches, the delay sweep) and Utility (the channel matrix, stereo image, levels).
 - Opening a project now says which plug-in couldn't load and why, next to "Opened …".
 - **Native editors** for Compressor (transfer curve you can drag, gain-reduction history, attack/release model), Channel EQ (the real response curve with draggable bands and a live spectrum), Delay (every repeat laid out in time, per-repeat tone), Reverb (the space's delay lines, decay by frequency, measured tail), Saturator (the curve with live samples, harmonics and THD) and Limiter (a gain-staging staircase, reduction history, mix loudness).

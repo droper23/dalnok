@@ -18,6 +18,10 @@ cp -R "$FONTS" "$APP/Contents/Resources/Fonts"
 # The looks offered at first launch (captures of the generated demo project; regenerated with the README stills).
 LOOKS=$(find .build/release/Dalnok_Dalnok.bundle -type d -name Looks | head -1)
 cp -R "$LOOKS" "$APP/Contents/Resources/Looks"
+# App icon: an Icon Composer document (layered, so macOS renders Liquid Glass, dark, clear and tinted variants).
+# actool writes Assets.car (CFBundleIconName) plus AppIcon.icns for systems before macOS 26.
+xcrun actool app/macos/Icon/AppIcon.icon --compile "$APP/Contents/Resources" --platform macosx \
+  --minimum-deployment-target 14.0 --app-icon AppIcon --output-partial-info-plist /dev/null >/dev/null
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -25,6 +29,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleName</key><string>Dalnok</string>
   <key>CFBundleIdentifier</key><string>io.github.droper23.Dalnok</string>
   <key>CFBundleExecutable</key><string>Dalnok</string>
+  <key>CFBundleIconName</key><string>AppIcon</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>0.4.0</string>
   <key>CFBundleVersion</key><string>5</string>
