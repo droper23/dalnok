@@ -41,3 +41,11 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 PLIST
 codesign --force --sign - "$APP" >/dev/null
 echo "built $APP"
+# Keep /Applications/Dalnok.app current on the developer's Mac (skipped on CI or with DALNOK_NO_INSTALL=1).
+# Swapped in with mv, so a copy that's already running keeps working until it's relaunched.
+if [ -z "${CI:-}" ] && [ -z "${DALNOK_NO_INSTALL:-}" ]; then
+  rm -rf /Applications/.Dalnok.app.new
+  ditto "$APP" /Applications/.Dalnok.app.new
+  rm -rf /Applications/Dalnok.app && mv /Applications/.Dalnok.app.new /Applications/Dalnok.app
+  echo "installed /Applications/Dalnok.app"
+fi
