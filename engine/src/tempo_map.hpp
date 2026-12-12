@@ -48,6 +48,9 @@ struct MeterChange {
     int32_t num = 4, den = 4;
 };
 
+/// Time signatures: 1-99 beats over any power of two from 1 to 64 (whole note to 64th note).
+inline constexpr int kMaxMeterNum = 99;
+inline bool validMeterDen(long d) { return d >= 1 && d <= 64 && (d & (d - 1)) == 0; }
 bool validMeters(const std::vector<MeterChange> &meters, std::string &err);
 // Quarter-note beat at which a (0-based) bar starts.
 double barToBeat(const std::vector<MeterChange> &meters, int32_t bar);

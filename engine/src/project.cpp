@@ -11,6 +11,7 @@
 // Positions are frames at "sampleRate"; loading into an engine at another
 // rate rescales them.
 #include "engine.hpp"
+#include "tempo_map.hpp"
 #include "render_compiler.hpp"
 #include "import/import.hpp"
 
@@ -962,9 +963,9 @@ std::unique_ptr<Engine::PreparedProject> Engine::readDocument(const json::Value 
     }
     if (const json::Value *meter = doc.get("meter"); meter && meter->isArray() && meter->array.size() == 2 &&
         meter->array[0].isNumber() && meter->array[1].isNumber()) {
-        model.meters.front().num = static_cast<int32_t>(std::clamp(meter->array[0].number, 1.0, 32.0));
+        model.meters.front().num = static_cast<int32_t>(std::clamp(meter->array[0].number, 1.0, double(kMaxMeterNum)));
         const int den = static_cast<int>(meter->array[1].number);
-        model.meters.front().den = (den == 1 || den == 2 || den == 4 || den == 8 || den == 16) ? den : 4;
+        model.meters.front().den = validMeterDen(den) ? den : 4;
     }
     // Maps are validated as a whole; a damaged map is an error rather than a silent timing change.
     if (const json::Value *map = doc.get("tempoMap")) {

@@ -11,6 +11,7 @@
 // Envi channel strip). Volume, pan, stacks and Logic-native plug-ins are not decoded.
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "import/import.hpp"
+#include "tempo_map.hpp"
 #include "import/logic_plugins.hpp"
 #include "import/logic_mixer.hpp"
 #include "media.hpp"
@@ -117,7 +118,7 @@ bool importLogic(const std::string &path, Result &out, std::string &err) {
         if (!(bpm >= 20 && bpm <= 400)) bpm = 120;
         const double num = meta.getNumber("SongSignatureNumerator", 4), den = meta.getNumber("SongSignatureDenominator", 4);
         if (num >= 1 && num <= 32 && std::floor(num) == num) meterNum = static_cast<int>(num);
-        if (den == 1 || den == 2 || den == 4 || den == 8 || den == 16) meterDen = static_cast<int>(den);
+        if (validMeterDen(static_cast<long>(den))) meterDen = static_cast<int>(den);
         const std::string key = meta.getString("SongKey", ""), mode = meta.getString("SongGenderKey", "");
         rep.notes.push_back("Tempo " + std::to_string(bpm).substr(0, 6) + " BPM, " +
                             std::to_string(meterNum) + "/" + std::to_string(meterDen) +

@@ -242,6 +242,24 @@ func oneNoteSession(pitch: UInt8 = 69, velocity: UInt8 = 127) -> (OpaquePointer,
         #expect(dalnok_midi_quantize(e, c, 0, 1) != DALNOK_OK)
     }
 
+    @Test func anyTimeSignatureUpToNinetyNineOverSixtyFour() {
+        let e = dalnok_engine_create(48_000)!; defer { dalnok_engine_destroy(e) }
+        var n: Int32 = 0, d: Int32 = 0
+        for (num, den) in [(15, 16), (5, 32), (99, 64), (1, 1), (13, 8)] as [(Int32, Int32)] {
+            #expect(dalnok_tempo_set(e, 120, num, den) == DALNOK_OK)
+            dalnok_meter(e, &n, &d)
+            #expect(n == num && d == den)
+        }
+        // 15/16 is 3.75 quarter-note beats per bar: beat 7.5 is the start of bar 3 (index 2).
+        #expect(dalnok_tempo_set(e, 120, 15, 16) == DALNOK_OK)
+        var bar: Int32 = 0, inBar = 0.0, bn: Int32 = 0, bd: Int32 = 0
+        dalnok_beat_to_bar(e, 7.5, &bar, &inBar, &bn, &bd)
+        #expect(bar == 2 && abs(inBar) < 1e-9 && bn == 15 && bd == 16)
+        for (num, den) in [(0, 4), (100, 4), (4, 3), (4, 128), (4, 0)] as [(Int32, Int32)] {
+            #expect(dalnok_tempo_set(e, 120, num, den) != DALNOK_OK)
+        }
+    }
+
     @Test func quantizeKeepsNotesInsideTheClipWindow() {
         let e = dalnok_engine_create(48_000)!; defer { dalnok_engine_destroy(e) }
         let t = dalnok_track_add_instrument(e, nil)

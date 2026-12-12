@@ -623,6 +623,21 @@ extension SelfTest {
         check(perform("Remove Tempo Change at Playhead") && s.tempoPoints.count == 1, "removing the tempo change")
         check(perform("Undo") && s.tempoPoints.count == 2 && perform("Undo") && s.meterPoints.count == 2, "undo restores removed changes")
         _ = s.setTempoMap([DalnokTempoPoint(beat: 0, bpm: 96)], [DalnokMeterPoint(bar: 0, numerator: 3, denominator: 4)])
+        // Time signature ▸ Other…: any meter, and a repeating bar pattern (three bars of 3/4, then one of 2/4).
+        check(MeterChoice.parsePattern("3x3/4, 2/4").map { $0.map { "\($0.0)/\($0.1)" } } == ["3/4", "3/4", "3/4", "2/4"] &&
+              MeterChoice.parsePattern("15/16")?.first.map { [$0.0, $0.1] } == [15, 16] &&
+              MeterChoice.parsePattern("4/3") == nil && MeterChoice.parsePattern("100/4") == nil &&
+              w.transport.meterPopup.item(withTitle: MeterChoice.other) != nil, "time signature menu offers Other… and parses patterns")
+        e.seek(0)
+        try? await Task.sleep(for: .milliseconds(50))
+        check(w.applyMeter([(15, 16)], bars: 1) && s.meter == (15, 16) && w.transport.meterPopup.titleOfSelectedItem == "15/16",
+              "Other… sets an unlisted meter (15/16) and the menu shows it")
+        check(w.applyMeter(MeterChoice.parsePattern("3x3/4 2/4")!, bars: 10) &&
+              s.meterPoints.map { [$0.bar, $0.numerator, $0.denominator] } == [[0, 3, 4], [3, 2, 4], [4, 3, 4], [7, 2, 4], [8, 3, 4], [11, 2, 4], [12, 3, 4]] &&
+              abs(s.barToBeat(4) - 11) < 1e-9 && abs(s.barToBeat(12) - 33) < 1e-9,
+              "a meter pattern repeats 3/4 3/4 3/4 2/4 in whole cycles (\(s.meterPoints.map { "\($0.bar):\($0.numerator)/\($0.denominator)" }))")
+        check(perform("Undo") && s.meterPoints.count == 1 && s.meter == (15, 16), "undo removes the whole pattern in one step")
+        _ = s.setTempoMap([DalnokTempoPoint(beat: 0, bpm: 96)], [DalnokMeterPoint(bar: 0, numerator: 3, denominator: 4)])
         check(perform("Bars and Beats Ruler") && !TimelineView.barsAndBeats, "View > Bars and Beats Ruler toggles to time")
         try? await Task.sleep(for: .milliseconds(100))
         check(w.transport.timeLabel.stringValue.contains(":"), "LCD shows minutes and seconds (\(w.transport.timeLabel.stringValue))")

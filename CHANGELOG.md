@@ -6,6 +6,7 @@
 - **Peak hold** on every mixer strip: the loudest peak since reset, red when it clipped; click to reset, ⌥-click resets all.
 - Clearer first-track choices on the start page.
 
+- **Any time signature and meter patterns:** the time signature menu's Other… takes any meter from 1 to 99 beats over 1, 2, 4, 8, 16, 32 or 64 (e.g. 15/16), or a repeating bar pattern such as 3x3/4, 2/4 (three bars of 3/4, then one of 2/4) for as many bars as you choose, as one undo step.
 - **New app icon** built with Icon Composer: a waveform with a playhead in layered Liquid Glass, with its own light, dark, clear and tinted versions (plus a flat icon for macOS before 26).
 - **Native editors** for Gate (the open/close hysteresis you can drag, input level with when the gate closed, attack/hold/release), Filter (exact response, poles and zeros, phase, the response measured from the signal), Chorus (stereo image, comb notches, the delay sweep) and Utility (the channel matrix, stereo image, levels).
 - Opening a project now says which plug-in couldn't load and why, next to "Opened …".

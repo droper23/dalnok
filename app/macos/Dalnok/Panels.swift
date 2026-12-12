@@ -269,7 +269,7 @@ final class TransportBar: NSView {
         let bpmLabel = NSTextField(labelWithString: "BPM")
         bpmLabel.font = Theme.mono(9, .medium)
         bpmLabel.textColor = Theme.textDim
-        meterPopup.addItems(withTitles: ["2/4", "3/4", "4/4", "5/4", "6/8", "7/8", "12/8"])
+        MeterChoice.fill(meterPopup)
         meterPopup.isBordered = false
         meterPopup.font = Theme.mono(12, .medium)
         if Theme.activeStyle == .atelier { // the borderless pop-up draws its item in the system face unless told

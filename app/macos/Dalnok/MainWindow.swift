@@ -458,11 +458,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         }
         emptyState.onMeter = { [weak self] n, d in
             guard let self else { return }
-            let title = "\(n)/\(d)"
-            if self.transport.meterPopup.item(withTitle: title) == nil { self.transport.meterPopup.addItem(withTitle: title) }
-            self.transport.meterPopup.selectItem(withTitle: title)
+            MeterChoice.select(self.transport.meterPopup, n, d)
             self.meterChosen(nil)
         }
+        emptyState.onOtherMeter = { [weak self] in self?.chooseOtherMeter() }
         emptyState.basics = { [weak self] in
             guard let self else { return (120, (4, 4), "", "") }
             let capturing = ["--snapshot", "--screenshots", "--gallery", "--tour"].contains { CommandLine.arguments.contains($0) }
@@ -2629,9 +2628,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         let bpm = tempo.indices.contains(at.tempo) ? tempo[at.tempo].bpm : session.bpm
         if transport.tempoField.currentEditor() == nil { transport.tempoField.stringValue = String(format: "%g", bpm) }
         let m = meters.indices.contains(at.meter) ? meters[at.meter] : DalnokMeterPoint(bar: 0, numerator: 4, denominator: 4)
-        let title = "\(m.numerator)/\(m.denominator)"
-        if transport.meterPopup.item(withTitle: title) == nil { transport.meterPopup.addItem(withTitle: title) }
-        transport.meterPopup.selectItem(withTitle: title)
+        MeterChoice.select(transport.meterPopup, m.numerator, m.denominator)
         let changes = tempo.count > 1 || meters.count > 1
         transport.tempoField.toolTip = (changes ? "Tempo at the playhead (this project has tempo or meter changes). " : "Tempo. ")
             + "Drag up or down (⇧ fine), or click to type."
@@ -2679,6 +2676,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     }
 
     @objc func meterChosen(_ sender: Any?) {
+        if transport.meterPopup.titleOfSelectedItem == MeterChoice.other { return chooseOtherMeter() }
         let parts = (transport.meterPopup.titleOfSelectedItem ?? "4/4").split(separator: "/").compactMap { Int32($0) }
         var meters = session.meterPoints
         let at = tempoSegmentAtPlayhead()
@@ -2686,6 +2684,48 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         meters[at.meter].numerator = parts[0]; meters[at.meter].denominator = parts[1]
         if !session.setTempoMap(session.tempoPoints, meters) { flash("Couldn't change the time signature") }
         timeline.needsDisplay = true
+    }
+
+    /// Time signature ▸ Other…: any meter, or a bar pattern (e.g. three bars of 3/4 then one of 2/4) repeated from the
+    /// start of the meter section at the playhead for the chosen number of bars, then continuing in the pattern's first
+    /// meter. A pattern replaces the meter changes after that point; one undo step either way.
+    func chooseOtherMeter() {
+        let at = tempoSegmentAtPlayhead()
+        var meters = session.meterPoints
+        guard meters.indices.contains(at.meter) else { return updateTempoDisplay() }
+        let start = Int(meters[at.meter].bar)
+        let endBar = session.bar(atBeat: session.frameToBeat(Double(dalnok_session_length(session.h)))).bar + 1
+        let m = meters[at.meter]
+        guard let choice = MeterChoice.ask(current: "\(m.numerator)/\(m.denominator)", defaultBars: max(64, endBar - start)) else {
+            return updateTempoDisplay()
+        }
+        applyMeter(choice.pattern, bars: choice.bars)
+    }
+
+    /// Sets the meter section at the playhead to one meter, or repeats a bar pattern from its start (see chooseOtherMeter).
+    @discardableResult func applyMeter(_ pattern: [(Int32, Int32)], bars requested: Int) -> Bool {
+        let at = tempoSegmentAtPlayhead()
+        var meters = session.meterPoints
+        guard !pattern.isEmpty, meters.indices.contains(at.meter) else { return false }
+        let start = Int(meters[at.meter].bar)
+        let bars = (max(requested, pattern.count) + pattern.count - 1) / pattern.count * pattern.count // whole repeats
+        if pattern.count == 1 {
+            meters[at.meter].numerator = pattern[0].0; meters[at.meter].denominator = pattern[0].1
+        } else {
+            meters.removeSubrange(at.meter...)
+            func add(_ bar: Int, _ p: (Int32, Int32)) {
+                if let l = meters.last, l.numerator == p.0, l.denominator == p.1 { return }
+                meters.append(DalnokMeterPoint(bar: Int32(bar), numerator: p.0, denominator: p.1))
+            }
+            for i in 0..<bars { add(start + i, pattern[i % pattern.count]) }
+            add(start + bars, pattern[0])
+        }
+        let ok = session.setTempoMap(session.tempoPoints, meters)
+        if !ok { flash("Couldn't change the time signature") }
+        else if pattern.count > 1 { flash("Meter pattern \(pattern.map { "\($0.0)/\($0.1)" }.joined(separator: " ")), repeated for \(bars) bars") }
+        updateTempoDisplay()
+        timeline.needsDisplay = true
+        return ok
     }
 
     /// Adds a tempo change at the playhead (rounded to a 16th note), starting at the current tempo, then edits it.

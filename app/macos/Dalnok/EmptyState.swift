@@ -105,6 +105,8 @@ final class EmptyStateView: NSView, NSTextFieldDelegate {
     var onOpenRecent: ((URL) -> Void)?
     var onTempo: ((Double) -> Void)?
     var onMeter: ((Int32, Int32) -> Void)?
+    /// "Other…": the window asks for any meter or a repeating pattern, then calls reload().
+    var onOtherMeter: (() -> Void)?
     var onAudioSettings: (() -> Void)?
     /// What the page shows for the project and the audio device; asked each time the page appears.
     var basics: (() -> (bpm: Double, meter: (Int32, Int32), output: String, input: String))?
@@ -115,7 +117,7 @@ final class EmptyStateView: NSView, NSTextFieldDelegate {
         let a = CommandLine.arguments
         return !["--snapshot", "--screenshots", "--gallery", "--selftest", "--uiwalk", "--tour", "--perf"].contains(where: a.contains)
     }()
-    static let meters = ["2/4", "3/4", "4/4", "5/4", "6/8", "7/8", "12/8"]
+    static let meters = MeterChoice.common
 
     private(set) var cards: [StartCard] = []
     let tempoField = NSTextField(string: "120")
@@ -142,7 +144,7 @@ final class EmptyStateView: NSView, NSTextFieldDelegate {
         tempoField.delegate = self
         tempoField.setAccessibilityLabel("Tempo in BPM")
         tempoField.widthAnchor.constraint(equalToConstant: 56).isActive = true
-        meterPopup.addItems(withTitles: Self.meters)
+        MeterChoice.fill(meterPopup)
         meterPopup.target = self
         meterPopup.action = #selector(meterChosen)
         meterPopup.setAccessibilityLabel("Time signature")
@@ -285,7 +287,7 @@ final class EmptyStateView: NSView, NSTextFieldDelegate {
     func reload() {
         if let b = basics?() {
             if tempoField.currentEditor() == nil { tempoField.stringValue = String(format: "%g", b.bpm) }
-            meterPopup.selectItem(withTitle: "\(b.meter.0)/\(b.meter.1)")
+            MeterChoice.select(meterPopup, b.meter.0, b.meter.1)
             outputLabel.stringValue = b.output
             inputLabel.stringValue = b.input
         }
@@ -330,6 +332,10 @@ final class EmptyStateView: NSView, NSTextFieldDelegate {
         reload()
     }
     @objc private func meterChosen() {
+        if meterPopup.titleOfSelectedItem == MeterChoice.other {
+            onOtherMeter?()
+            return reload()
+        }
         let parts = (meterPopup.titleOfSelectedItem ?? "4/4").split(separator: "/").compactMap { Int32($0) }
         if parts.count == 2 { onMeter?(parts[0], parts[1]) }
     }

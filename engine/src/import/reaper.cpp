@@ -4,6 +4,7 @@
 // looping). Reports MIDI, FX, automation, folders, extra takes, and rate changes.
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "import/import.hpp"
+#include "tempo_map.hpp"
 
 #include <cmath>
 #include <filesystem>
@@ -239,7 +240,7 @@ bool importReaper(const std::string &path, Result &out, std::string &err) {
     out.document.set("tempo", tempo >= 20 && tempo <= 400 ? tempo : 120);
     json::Value meter = json::Value::makeArray();
     meter.push(num >= 1 && num <= 32 && std::floor(num) == num ? static_cast<int>(num) : 4);
-    meter.push(den == 1 || den == 2 || den == 4 || den == 8 || den == 16 ? static_cast<int>(den) : 4);
+    meter.push(validMeterDen(static_cast<long>(den)) ? static_cast<int>(den) : 4);
     out.document.set("meter", std::move(meter));
     if (rep.missingMedia) rep.notes.push_back(std::to_string(rep.missingMedia) + " audio file(s) not found; clips are offline until relinked.");
     return true;

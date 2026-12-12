@@ -99,8 +99,8 @@ bool validMeters(const std::vector<MeterChange> &meters, std::string &err) {
     if (meters.empty() || meters.front().bar != 0) return fail(err, "meter map must start at bar 1");
     for (size_t i = 0; i < meters.size(); ++i) {
         const auto &m = meters[i];
-        if (m.num < 1 || m.num > 32 || (m.den != 1 && m.den != 2 && m.den != 4 && m.den != 8 && m.den != 16))
-            return fail(err, "meter must be 1-32 over 1, 2, 4, 8 or 16");
+        if (m.num < 1 || m.num > kMaxMeterNum || !validMeterDen(m.den))
+            return fail(err, "meter must be 1-99 over 1, 2, 4, 8, 16, 32 or 64");
         if (m.bar < 0 || m.bar > 100000) return fail(err, "meter bar out of range");
         if (i && m.bar <= meters[i - 1].bar) return fail(err, "meter bars must be strictly increasing");
     }
