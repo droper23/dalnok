@@ -133,6 +133,14 @@ extension SelfTest {
               "MIDI Functions ▸ Legato joins every note to the next (\(s.clip(midi)?.notes.first?.length ?? -1))")
         _ = perform("Undo")
         check(s.clip(midi)?.notes.first?.length == 100, "undo restores the lengths")
+        // Delete with the docked editor focused (as after double-clicking a region) and no notes selected: the region goes.
+        w.timeline.selectClips([midi])
+        w.clipEditor.focused = true
+        roll.selection = []
+        check(w.clipEditorEditsNotes && perform("Delete") && s.clip(midi) == nil, "Delete removes a selected MIDI region while its notes are open")
+        _ = perform("Undo")
+        check(s.clip(midi) != nil, "undo brings the MIDI region back")
+        w.clipEditor.show(clip: midi)
         // Clip ▸ Quantize ▸ Swing and grooves: straight eighths swung at 62 %, then that groove copied onto another clip.
         let eighth = Int64(beat / 2)
         let straight = (0..<4).map { DalnokNote(start: c.offset + Int64($0) * eighth, length: 100, pitch: 60, velocity: 100) }

@@ -1507,7 +1507,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     }
 
     @objc func delete(_ sender: Any?) {
-        if pianoRollIsKey { return activeRoll.deleteSelection() }
+        // Notes when the piano roll has a note selection; otherwise the selected regions (MIDI too), even after a
+        // double-click left the docked clip editor focused. The separate piano roll window only ever deletes notes.
+        if pianoRollIsKey && (!activeRoll.selection.isEmpty || !clipEditorEditsNotes || timeline.selectedClips.isEmpty) {
+            return activeRoll.deleteSelection()
+        }
         let ids = timeline.selectedClips.sorted()
         guard !ids.isEmpty else { return }
         if !session.removeClips(ids) { NSSound.beep() }
@@ -2650,7 +2654,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         guard let bpm = Double(transport.tempoField.stringValue.replacingOccurrences(of: ",", with: ".")),
               tempo.indices.contains(at.tempo) else { flash("Tempo must be 20–400 BPM"); return updateTempoDisplay() }
         tempo[at.tempo].bpm = bpm
-        guard session.setTempoMap(tempo, session.meterPoints) else {
+        guard keepingBarsOnScreen({ session.setTempoMap(tempo, session.meterPoints) }) else {
             flash("Tempo must be 20–400 BPM")
             return updateTempoDisplay()
         }
@@ -2672,7 +2676,23 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         guard tempo.indices.contains(at.tempo) else { return }
         if !tempoDragging { session.engine.beginGroup("Change Tempo"); tempoDragging = true }
         tempo[at.tempo].bpm = bpm
-        if session.setTempoMap(tempo, session.meterPoints) { timeline.needsDisplay = true }
+        if keepingBarsOnScreen({ session.setTempoMap(tempo, session.meterPoints) }) { timeline.needsDisplay = true }
+    }
+
+    /// Runs a tempo change while keeping bars the same width on screen and the beat under the playhead (or the view's
+    /// centre) where it was, so the arrangement doesn't stretch or squeeze as the tempo goes up or down. Clips that
+    /// follow the tempo keep their size; audio fixed in time is what changes, as it does in the timeline's real scale.
+    private func keepingBarsOnScreen(_ change: () -> Bool) -> Bool {
+        let x = zoomAnchor
+        let beat = session.frameToBeat(timeline.frame(forX: x))
+        let before = session.beatToFrame(beat + 1) - session.beatToFrame(beat)
+        guard change() else { return false }
+        let after = session.beatToFrame(beat + 1) - session.beatToFrame(beat)
+        guard before > 0, after > 0, abs(after - before) > 1e-9 else { return true }
+        timeline.stopGlide()
+        timeline.framesPerPoint = min(max(timeline.framesPerPoint * after / before, 0.25), timeline.sampleRate * 10)
+        timeline.scrollFrame = session.beatToFrame(beat) - Double(x) * timeline.framesPerPoint
+        return true
     }
 
     @objc func meterChosen(_ sender: Any?) {
@@ -2806,7 +2826,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
             item.title = session.engine.canRedo ? "Redo \(session.engine.redoName)" : "Redo"
             return session.engine.canRedo
         case #selector(delete(_:)):
-            return pianoRollIsKey ? !activeRoll.selection.isEmpty : timeline.selectedClip != nil
+            return pianoRollIsKey && (!activeRoll.selection.isEmpty || !clipEditorEditsNotes) ? !activeRoll.selection.isEmpty
+                : !timeline.selectedClips.isEmpty
         case #selector(nudgeClipsLeft(_:)), #selector(nudgeClipsRight(_:)):
             return !pianoRollIsKey && !timeline.selectedClips.isEmpty
         case #selector(openTakeFolder(_:)):

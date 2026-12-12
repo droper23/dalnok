@@ -623,6 +623,18 @@ extension SelfTest {
         check(perform("Remove Tempo Change at Playhead") && s.tempoPoints.count == 1, "removing the tempo change")
         check(perform("Undo") && s.tempoPoints.count == 2 && perform("Undo") && s.meterPoints.count == 2, "undo restores removed changes")
         _ = s.setTempoMap([DalnokTempoPoint(beat: 0, bpm: 96)], [DalnokMeterPoint(bar: 0, numerator: 3, denominator: 4)])
+        // Changing the tempo keeps bars the same width on screen and the beat under the playhead in place.
+        e.seek(Int64(s.beatToFrame(4)))
+        try? await Task.sleep(for: .milliseconds(50))
+        let barWidth = { [w, s] in w.timeline.xPos(forFrame: s.beatToFrame(3)) - w.timeline.xPos(forFrame: 0) }
+        let width0 = barWidth(), x4 = w.timeline.xPos(forFrame: s.beatToFrame(4))
+        let zoom0 = (w.timeline.framesPerPoint, w.timeline.scrollFrame)
+        w.transport.tempoField.stringValue = "144"
+        w.tempoEdited(nil)
+        check(abs(s.bpm - 144) < 1e-9 && abs(barWidth() - width0) < 0.01 && abs(w.timeline.xPos(forFrame: s.beatToFrame(4)) - x4) < 0.01,
+              String(format: "tempo change keeps bar width (%.2f → %.2f pt) and the playhead's beat in place", width0, barWidth()))
+        _ = perform("Undo")
+        (w.timeline.framesPerPoint, w.timeline.scrollFrame) = zoom0 // later checks expect the original view
         // Time signature ▸ Other…: any meter, and a repeating bar pattern (three bars of 3/4, then one of 2/4).
         check(MeterChoice.parsePattern("3x3/4, 2/4").map { $0.map { "\($0.0)/\($0.1)" } } == ["3/4", "3/4", "3/4", "2/4"] &&
               MeterChoice.parsePattern("15/16")?.first.map { [$0.0, $0.1] } == [15, 16] &&
